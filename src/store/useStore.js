@@ -23,7 +23,8 @@ import {
 import { DEFAULT_WINDOW_DAYS } from '../lib/siteRotation'
 import { seedTests as seedBloodTests, seedMarkers as seedBloodMarkers } from '../lib/bloods'
 import { currentRung, cycleInfo, addDaysStr, resolveDoseChange, levelStateOn } from '../lib/schedule'
-import { pushDestination } from '../lib/due'
+import { pushDestination, isDue } from '../lib/due'
+import { reanchoredWeekdays, restartedPeptide } from '../lib/logAnything'
 import { enrichPeptide } from '../lib/reference'
 import { toPeptide } from '../lib/wizardDefaults'
 import { countEntries } from '../lib/backup'
@@ -650,8 +651,8 @@ const useStore = create(
        * second implementation of "what the opposite of this action is" to fall
        * out of step with the first.
        */
-      showToast(message, undo = null) {
-        set({ toast: { message, undo, nonce: ++toastNonce } })
+      showToast(message, undo = null, { dwell = null } = {}) {
+        set({ toast: { message, undo, nonce: ++toastNonce, ...(dwell ? { dwell } : {}) } })
       },
       dismissToast() {
         set({ toast: null })
@@ -992,6 +993,8 @@ const useStore = create(
           log.drawnFrom = opts.drawnFrom || null
           log.movedStock = false
         }
+        // logged on a day it was not due ("Just this once"): counts everywhere, marked Extra
+        if (opts.extra) log.extra = true
         set((st) => ({ doseLogs: [...st.doseLogs, log] }))
         if (opts.prompt !== false) get()._queueVialPrompt(peptideId)
         return p
@@ -1177,6 +1180,156 @@ const useStore = create(
             for (const id of suppTaken) get().toggleSupplementTaken(id, null, { quiet: true })
           },
         )
+      },
+
+      /**
+       * Log anything, any day: from "Log something else", the main log's dose
+       * edit, the Watch and Siri. The dose can differ from the protocol's:
+       * `doseChoice` 'once' logs it once, 'new' makes it the dose from today
+       * (`titration` 'replace' flattens a titration plan to it, 'step' only
+       * changes today's step). On a day it is not due, `choice` 'once' logs
+       * it as Extra, 'restart' ends a rest or pause with today as day 1,
+       * 'reanchor' moves the weekday pattern so today is day 1. One toast,
+       * one Undo (10 seconds) for all of it.
+       */
+      logAnything(peptideId, { doseValue = null, at = null, pinId = null, choice = 'once', doseChoice = 'once', titration = 'step', source = 'phone' } = {}) {
+        const s0 = get()
+        const p0 = s0.peptides.find((x) => x.id === peptideId)
+        if (!p0) return null
+        const t = todayStr()
+        const protocolDose = currentRung(p0, s0.titration[peptideId]).dose
+        const dose = doseValue != null && Number(doseValue) > 0 ? Number(doseValue) : protocolDose
+        const undo = []
+        // 1. the schedule, so a restart or re-anchor makes today due
+        let scheduleWords = null
+        if (choice === 'restart') { const r = get().restartCompound(peptideId, { from: t, quiet: true }); if (r) { undo.push(r.undo); scheduleWords = 'restarted from today' } }
+        if (choice === 'reanchor') { const r = get().reanchorCompound(peptideId, t, { quiet: true }); if (r) { undo.push(r.undo); scheduleWords = 'today is day 1' } }
+        // 2. the dose, when it becomes the new one
+        let change = null
+        if (doseChoice === 'new' && Math.abs(dose - protocolDose) > 1e-9) {
+          if (titration === 'replace') change = get().replaceTitration(peptideId, dose)
+          else change = get().setDose(peptideId, dose, 'Changed while logging')
+          if (change) undo.push(() => get().revertDose(peptideId, change))
+        }
+        // 3. the log itself, through the same path as every other log
+        const p = get().peptides.find((x) => x.id === peptideId)
+        const due = isDue(p, t, { pushes: get().pushes || [] })
+        const loggedAt = at ? new Date(at).toISOString() : new Date().toISOString()
+        const rec = get()._recordDose(peptideId, loggedAt, null, localDay(new Date(loggedAt)), { doseValue: dose, extra: !due })
+        if (!rec) return null
+        const [logId] = get()._lastLoggedIds(1)
+        if (source === 'watch' || source === 'siri') {
+          const l = get().doseLogs.find((x) => x.id === logId)
+          if (l) set((st) => ({ doseLogs: st.doseLogs.map((x) => (x.id === logId ? { ...x, source } : x)) }))
+        }
+        const record = pinId ? get().logInjection({ peptideId, pinId, doseLogId: logId }) : get()._recordUnsited(peptideId, logId)
+        undo.push(() => { if (record?.id && pinId) get().removeInjectionRecord(record.id); get().undoLog(logId) })
+        if (source === 'phone') get()._feedback('success')
+        const unit = p.ladder?.unit || ''
+        const units = isNasal(p) ? null : Math.round(doseToUnits(toMg(dose, unit), concentration(p.recon.vialMg, p.recon.bacMl)))
+        const name = rec.shortName || rec.name
+        const message = change
+          ? `${name} is now ${dose} ${unit}${units != null ? ` (${units} units)` : ''} from today`
+          : `${name} logged${!due ? ' as extra' : ''}${scheduleWords ? `, ${scheduleWords}` : ''}`
+        if (source === 'phone') get().showToast(message, () => { for (const fn of [...undo].reverse()) fn() }, { dwell: 10000 })
+        return { logId, extra: !due, change, message }
+      },
+
+      /** Make a dose the whole plan from today: a titration ladder flattened to it. */
+      replaceTitration(peptideId, dose) {
+        const s = get()
+        const p = s.peptides.find((x) => x.id === peptideId)
+        if (!p || !(dose > 0)) return null
+        const fromDose = currentRung(p, s.titration[peptideId]).dose
+        const snapshot = { ladder: { ...p.ladder }, titration: { ...(s.titration[peptideId] || {}) } }
+        const t = todayStr()
+        set((st) => ({
+          peptides: st.peptides.map((x) => (x.id === peptideId ? { ...x, ladder: { ...x.ladder, floor: dose, ceiling: dose, step: 0 } } : x)),
+          titration: { ...st.titration, [peptideId]: { level: 0, levelStartDate: t } },
+        }))
+        const eventId = get()._recordDoseEvent(peptideId, 'override', { from: fromDose, to: dose, unit: p.ladder?.unit, note: 'Titration plan replaced', date: t })
+        return { eventId, snapshot, from: fromDose, to: dose, unit: p.ladder?.unit }
+      },
+
+      /**
+       * Restart a resting or paused compound from a date (today by default):
+       * a pause covering it ends, a cycle counts from that day (a new anchor,
+       * so the days before keep their cycle), and an optional new plan applies.
+       * Recorded as a restart on the dose timeline. Returns an undo.
+       */
+      restartCompound(peptideId, { from = null, plan = null, quiet = false } = {}) {
+        const s = get()
+        const p = s.peptides.find((x) => x.id === peptideId)
+        if (!p) return null
+        const d = from || todayStr()
+        const before = { peptide: { ...p }, pauses: s.pauses, titration: { ...(s.titration[peptideId] || {}) }, doseEvents: s.doseEvents || [] }
+        // a pause of this compound alone ends the day before
+        const pause = (s.pauses || []).find((x) => x.peptideIds?.includes(peptideId) && (!pauseEnd(x) || pauseEnd(x) >= d) && x.startedOn <= d)
+        if (pause) {
+          if (pause.peptideIds.length === 1) get().endPause(pause.id, d)
+          else set((st) => ({ pauses: st.pauses.map((x) => (x.id === pause.id ? { ...x, peptideIds: x.peptideIds.filter((id) => id !== peptideId) } : x)) }))
+        }
+        let next = restartedPeptide(p, d)
+        if (plan) {
+          const patch = {}
+          for (const k of ['frequency', 'scheduleWeekdays', 'cycleOnDays', 'cycleOffDays']) if (plan[k] !== undefined) patch[k] = plan[k]
+          next = { ...next, ...patch }
+        }
+        set((st) => ({ peptides: st.peptides.map((x) => (x.id === peptideId ? next : x)) }))
+        if (plan?.dose && plan.dose !== currentRung(next, get().titration[peptideId]).dose) get().setDose(peptideId, plan.dose, 'New plan on restart')
+        const dose = currentRung(get().peptides.find((x) => x.id === peptideId), get().titration[peptideId]).dose
+        get()._recordDoseEvent(peptideId, 'restart', { date: d, to: dose, unit: p.ladder?.unit, note: plan ? 'Restarted with a new plan' : 'Restarted' })
+        get().applyCycleRestarts?.(d)
+        const undo = () => set((st) => ({
+          peptides: st.peptides.map((x) => (x.id === peptideId ? before.peptide : x)),
+          pauses: before.pauses,
+          titration: { ...st.titration, [peptideId]: before.titration },
+          doseEvents: before.doseEvents,
+        }))
+        if (!quiet) get().showToast(`${p.shortName || p.name} restarts ${d === todayStr() ? 'today' : `on ${d}`}`, undo, { dwell: 10000 })
+        return { undo }
+      },
+
+      /** Move a weekday pattern (5 on 2 off and the like) so `date` is day 1 of an on block. */
+      reanchorCompound(peptideId, date = null, { quiet = false } = {}) {
+        const p = get().peptides.find((x) => x.id === peptideId)
+        if (!p) return null
+        const d = date || todayStr()
+        const days = reanchoredWeekdays(p, d)
+        if (!days) return null
+        const before = { ...p }
+        set((st) => ({ peptides: st.peptides.map((x) => (x.id === peptideId ? { ...x, scheduleWeekdays: days, scheduleChanges: [...(x.scheduleChanges || []), { date: d, from: x.scheduleWeekdays || null, to: days }] } : x)) }))
+        const undo = () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === peptideId ? before : x)) }))
+        if (!quiet) get().showToast(`${p.shortName || p.name}: today is day 1`, undo, { dwell: 10000 })
+        return { undo }
+      },
+
+      /** Pause one compound until a date, or until it is restarted (until null). */
+      pauseCompound(peptideId, { until = null, from = null } = {}) {
+        const p = get().peptides.find((x) => x.id === peptideId)
+        if (!p) return null
+        const id = get().startPause({ peptideIds: [peptideId], endsOn: until, startedOn: from || todayStr(), reason: 'break' })
+        if (!id) return null
+        get().showToast(`${p.shortName || p.name} paused${until ? ` until ${until}` : ''}`, () => get().removePause(id), { dwell: 10000 })
+        return id
+      },
+
+      /** A supplement taken again (or for the first time) today: always a new log, never a toggle. */
+      takeSupplement(id, { at = null, source = 'phone' } = {}) {
+        const s = get()
+        const supp = s.supplements.find((x) => x.id === id)
+        if (!supp) return null
+        const takenAt = at ? new Date(at).toISOString() : new Date().toISOString()
+        const row = {
+          id: `sl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          supplementId: id, date: localDay(new Date(takenAt)), takenAt, name: supp.name, slot: supp.slot || 'AM', dose: supp.dose || '', backfilled: false,
+        }
+        set({ supplementLogs: [...s.supplementLogs, row] })
+        if (source === 'phone') {
+          get()._feedback('success')
+          get().showToast(`${supp.name} taken`, () => set((st) => ({ supplementLogs: st.supplementLogs.filter((l) => l.id !== row.id) })), { dwell: 10000 })
+        }
+        return row
       },
 
       // Co-draw: several peptides drawn into one syringe → one injection event

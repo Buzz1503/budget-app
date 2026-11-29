@@ -15,7 +15,7 @@ import Toast from './components/Toast'
 import VialPromptHost from './components/stock/VialPromptHost'
 import UpdatePrompt from './components/UpdatePrompt'
 import { HEALTH_BUILD, HealthBoot, HealthSettings, SleepTab, ReadinessView } from './health/ui'
-import { openDestination } from './lib/nav'
+import { openDestination, useLogSheet } from './lib/nav'
 import { useNativeFeed } from './native/feed'
 import { ShortcutsScreen, NotificationsScreen, WatchScreen, LockSettingsScreen, LockGate } from './native/ui'
 
@@ -49,6 +49,7 @@ const ImportFiles = screen(() => import('./components/data/ImportFiles'))
 const DataReports = screen(() => import('./components/data/DataReports'))
 const ScheduleWizard = screen(() => import('./components/ScheduleWizard'))
 const InsightsTab = screen(() => import('./components/InsightsTab'))
+const LogAnythingSheet = lazy(() => import('./components/log/LogAnythingSheet'))
 // every lazy screen, for the prefetch after Home. The dev server serves modules
 // one by one, so there they are all asked for straight away and a screen opened
 // early (as the e2e suites do) is not left waiting.
@@ -220,6 +221,18 @@ export default function App() {
   useKeyboardSafeFocus(mainRef)
   const vp = useVisualViewport()
 
+  // a long press on the Today tab opens "Log something else"
+  const logSheetOpen = useLogSheet((st) => st.open)
+  const pressTimer = useRef(null)
+  const pressed = useRef(false)
+  const startPress = (id) => {
+    if (id !== 'today') return
+    pressed.current = false
+    clearTimeout(pressTimer.current)
+    pressTimer.current = setTimeout(() => { pressed.current = true; useLogSheet.getState().show(); if (haptics) { try { haptic(12) } catch { /* optional */ } } }, 500)
+  }
+  const endPress = () => clearTimeout(pressTimer.current)
+
   const Active = SCREENS[tab] || Home
   const isSub = !PRIMARY_IDS.has(tab)
   const backTo = BACK_TO[tab] || 'more'
@@ -282,7 +295,8 @@ export default function App() {
               <motion.button
                 key={id}
                 whileTap={{ scale: 0.86 }}
-                onClick={() => { if (haptics) { try { haptic(6) } catch { /* optional */ } } setTab(id) }}
+                onPointerDown={() => startPress(id)} onPointerUp={endPress} onPointerLeave={endPress} onContextMenu={(e) => { if (id === 'today') e.preventDefault() }}
+                onClick={() => { if (pressed.current) { pressed.current = false; return } if (haptics) { try { haptic(6) } catch { /* optional */ } } setTab(id) }}
                 className="flex min-w-0 flex-col items-center gap-1 rounded-xl py-1.5"
                 style={{ color: active ? 'var(--lime)' : 'var(--muted)' }}
                 aria-label={label}
@@ -304,6 +318,7 @@ export default function App() {
 
       {wizard && <Suspense fallback={null}><ScheduleWizard open={wizard} onClose={() => setWizard(false)} /></Suspense>}
 
+      {logSheetOpen && <Suspense fallback={null}><LogAnythingSheet /></Suspense>}
       <Toast />
       <VialPromptHost goTo={goTo} />
       <UpdatePrompt />

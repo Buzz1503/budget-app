@@ -114,3 +114,15 @@ export const FEATURE_HOMES = [
   { feature: 'Settings', home: ['more', 'settings'], taps: 1 },
   { feature: 'Apple Health settings', home: ['more', 'health'], taps: 1, health: true },
 ]
+
+/**
+ * "Log something else": one sheet, opened from the Today row, a long press on
+ * the Today tab, or a row's Change dose (which opens straight on that item).
+ */
+export const useLogSheet = create((set) => ({
+  open: false,
+  /** an item key ('p:reta') to open straight on its confirm card */
+  itemKey: null,
+  show: (itemKey = null) => set({ open: true, itemKey }),
+  hide: () => set({ open: false, itemKey: null }),
+}))

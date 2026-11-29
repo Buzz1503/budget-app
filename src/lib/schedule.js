@@ -36,10 +36,22 @@ export function buildRungs(ladder) {
 }
 
 // Cycle position for a given date. cycleOnDays === 0 (or off === 0) means ongoing.
+/**
+ * The day a cycle counts from on a date: the start date, or the latest
+ * restart on or before it. A restart ("Restart from today") adds a date to
+ * `cycleAnchors` rather than moving the start date, so every day before it
+ * keeps the cycle it really had.
+ */
+export function cycleStart(peptide, dateStr) {
+  let start = peptide.startDate
+  for (const a of peptide.cycleAnchors || []) if (a <= dateStr && (!start || a > start)) start = a
+  return start
+}
+
 export function cycleInfo(peptide, dateStr) {
   const onDays = peptide.cycleOnDays || 0
   const offDays = peptide.cycleOffDays || 0
-  const since = daysBetween(peptide.startDate, dateStr)
+  const since = daysBetween(cycleStart(peptide, dateStr), dateStr)
   if (since < 0) return { ongoing: false, isOn: false, beforeStart: true, cycleDay: 0, onDays, cycleNumber: 0, completedCycles: 0 }
   if (!onDays || !offDays) {
     // ongoing — always on

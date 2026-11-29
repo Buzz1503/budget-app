@@ -20,7 +20,7 @@ export default function Toast() {
 
   useEffect(() => {
     if (!toast) return
-    const id = setTimeout(dismissToast, DWELL_MS)
+    const id = setTimeout(dismissToast, toast.dwell || DWELL_MS)
     return () => clearTimeout(id)
   }, [toast?.nonce, dismissToast])
 
