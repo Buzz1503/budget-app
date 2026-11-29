@@ -262,3 +262,17 @@ describe('the calendar', () => {
     expect(cal.byDate[SUN].events.find((e) => e.kind === 'restart').text).toBe('MOTS-c, restarted')
   })
 })
+
+describe('rest finished: one notification that day', () => {
+  it('fires once, on the first day back, and respects the restart setting', async () => {
+    const { buildSchedule } = await import('../native/notifySchedule')
+    const base = { peptides: [mots], titration: {}, doseLogs: [], supplements: [], supplementLogs: [], skips: [], pushes: [], pauses: [], notificationSettings: { remindOn: 'iphone' } }
+    const now = new Date(2026, 10, 29, 12, 0)
+    const ids = buildSchedule(base, { now }).map((n) => n.id).filter((id) => id.includes('restfinished'))
+    expect(ids).toHaveLength(1)
+    expect(ids[0]).toMatch(/restfinished\.2026-12-01$/)
+    expect(buildSchedule({ ...base, notificationSettings: { remindOn: 'iphone', restarts: false } }, { now }).some((n) => n.id.includes('restfinished'))).toBe(false)
+    // restarted early: no rest left to finish
+    expect(buildSchedule({ ...base, peptides: [{ ...mots, cycleAnchors: ['2026-11-29'] }] }, { now }).some((n) => n.id.includes('restfinished'))).toBe(false)
+  })
+})

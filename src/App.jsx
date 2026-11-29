@@ -49,7 +49,7 @@ const ImportFiles = screen(() => import('./components/data/ImportFiles'))
 const DataReports = screen(() => import('./components/data/DataReports'))
 const ScheduleWizard = screen(() => import('./components/ScheduleWizard'))
 const InsightsTab = screen(() => import('./components/InsightsTab'))
-const LogAnythingSheet = lazy(() => import('./components/log/LogAnythingSheet'))
+const LogHost = lazy(() => import('./components/log/LogHost'))
 // every lazy screen, for the prefetch after Home. The dev server serves modules
 // one by one, so there they are all asked for straight away and a screen opened
 // early (as the e2e suites do) is not left waiting.
@@ -222,7 +222,7 @@ export default function App() {
   const vp = useVisualViewport()
 
   // a long press on the Today tab opens "Log something else"
-  const logSheetOpen = useLogSheet((st) => st.open)
+  const logSheetOpen = useLogSheet((st) => st.open || !!st.restartId || !!st.pauseId)
   const pressTimer = useRef(null)
   const pressed = useRef(false)
   const startPress = (id) => {
@@ -318,7 +318,7 @@ export default function App() {
 
       {wizard && <Suspense fallback={null}><ScheduleWizard open={wizard} onClose={() => setWizard(false)} /></Suspense>}
 
-      {logSheetOpen && <Suspense fallback={null}><LogAnythingSheet /></Suspense>}
+      {logSheetOpen && <Suspense fallback={null}><LogHost /></Suspense>}
       <Toast />
       <VialPromptHost goTo={goTo} />
       <UpdatePrompt />

@@ -123,6 +123,12 @@ export const useLogSheet = create((set) => ({
   open: false,
   /** an item key ('p:reta') to open straight on its confirm card */
   itemKey: null,
+  /** the Restart and Pause sheets, by compound id */
+  restartId: null,
+  pauseId: null,
   show: (itemKey = null) => set({ open: true, itemKey }),
   hide: () => set({ open: false, itemKey: null }),
+  showRestart: (restartId) => set({ restartId }),
+  showPause: (pauseId) => set({ pauseId }),
+  hideSheets: () => set({ restartId: null, pauseId: null }),
 }))
