@@ -279,7 +279,7 @@ function CompoundLine({ entry: e, day, date, editable, log, skip, onSkip, onEdit
             {S.label}
             {st === 'paused' && e.pauseReason ? ` · ${e.pauseReason}` : ''}
             {st === 'skipped' && skip?.reason ? ` · ${skip.reason}` : ''}
-            {st === 'logged' && log?.backfilled ? ' · added later' : ''}
+            {st === 'logged' && log?.backfilled ? ' · added later' : ''}{st === 'logged' && log?.extra ? ' · Extra' : ''}
           </span>
         </span>
       </div>

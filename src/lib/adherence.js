@@ -109,7 +109,7 @@ export function historyEvents(doseLogs, peptides, { peptideId = null, from = nul
     const g = groups.get(key)
     g.items.push({
       logId: l.id, peptideId: l.peptideId, name: nameOf[l.peptideId] || l.peptideId,
-      doseValue: l.doseValue, unit: l.unit, insulinUnits: l.insulinUnits,
+      doseValue: l.doseValue, unit: l.unit, insulinUnits: l.insulinUnits, extra: !!l.extra,
     })
   }
   return [...groups.values()]

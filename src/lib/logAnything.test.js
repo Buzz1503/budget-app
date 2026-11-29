@@ -246,3 +246,19 @@ describe('logging through the store', () => {
     expect(useStore.getState().supplementLogs).toHaveLength(2)
   })
 })
+
+describe('the calendar', () => {
+  it('an Extra log gets its own dot; a restart gets a marker', async () => {
+    const { buildCalendar } = await import('./calendarView')
+    const { dotsFor } = await import('../components/MonthGrid')
+    const restarted = { ...mots, cycleAnchors: [SUN] }
+    const cal = buildCalendar({
+      peptides: [kpv, restarted], doseLogs: [{ id: 'l1', peptideId: 'kpv', date: SAT, extra: true, loggedAt: `${SAT}T09:00:00` }],
+      todayStr: SUN, from: SAT, to: SUN,
+    })
+    expect(cal.byDate[SAT].extra).toBe(1)
+    expect(dotsFor(cal.byDate[SAT]).dots.map((d) => d.kind)).toContain('extra')
+    expect(cal.byDate[SUN].restarted).toBe(true)
+    expect(cal.byDate[SUN].events.find((e) => e.kind === 'restart').text).toBe('MOTS-c, restarted')
+  })
+})

@@ -135,9 +135,12 @@ export function buildCalendar({
 
   // Logs indexed by date → peptide id, so "taken" is a lookup not a scan.
   const logsByDate = {}
+  // logs on a day the compound was not due ("Just this once"), for the Extra dot
+  const extraByDate = {}
   for (const l of doseLogs) {
     if (!l.date) continue
     ;(logsByDate[l.date] ||= new Set()).add(l.peptideId)
+    if (l.extra) extraByDate[l.date] = (extraByDate[l.date] || 0) + 1
   }
   const takenByDate = {}
   for (const l of supplementLogs) {
@@ -169,7 +172,8 @@ export function buildCalendar({
     let prevOn = cycleInfo(p, addDaysStr(from, -1)).isOn
     for (const date of dates) {
       const on = cycleInfo(p, date).isOn
-      if (on && !prevOn) pushEvent(date, { kind: 'cycle-on', peptideId: p.id, text: `${p.name}, cycle starts` })
+      if ((p.cycleAnchors || []).includes(date)) pushEvent(date, { kind: 'restart', peptideId: p.id, text: `${p.name}, restarted` })
+      else if (on && !prevOn) pushEvent(date, { kind: 'cycle-on', peptideId: p.id, text: `${p.name}, cycle starts` })
       if (!on && prevOn) pushEvent(date, { kind: 'cycle-off', peptideId: p.id, text: `${p.name}, rest period starts` })
       prevOn = on
     }
@@ -378,6 +382,8 @@ export function buildCalendar({
       wholeDayPaused: scheduled > 0 && pausedCount === scheduled,
       pauseReason: dayPauseReason,
       pushedOff: pushedOffCount,
+      extra: extraByDate[date] || 0,
+      restarted: (dayEvents[date] || []).some((e) => e.kind === 'restart'),
       offCycle,
       symptom: symptomByDate[date] || null,
       bloodTests: bloodByDate[date] || [],
