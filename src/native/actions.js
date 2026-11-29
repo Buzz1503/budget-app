@@ -98,7 +98,11 @@ export function applyPendingActions(state, actions = [], { dueOn = null } = {}) 
           ops.push({ op: 'takeAgain', supplementId: id, at: a.at })
         } else if (kind === 'asNeeded') {
           if (!asNeeded.has(id)) { set(a, 'missing'); break }
-          ops.push({ op: 'logAsNeeded', itemId: id, amount: p.amount ?? p.dose, unit: p.unit, at: p.takenAt || a.at, source: a.source })
+          // the Crown's amount, else the last one taken, else one step
+          const item = asNeeded.get(id)
+          const last = (state.asNeededLogs || []).filter((l) => l.itemId === id).sort((x, y) => String(x.at).localeCompare(String(y.at))).at(-1)
+          const amount = Number(p.amount ?? p.dose ?? last?.amount ?? item.step ?? 1)
+          ops.push({ op: 'logAsNeeded', itemId: id, amount, unit: p.unit || last?.unit || item.units?.[0], at: p.takenAt || a.at, source: a.source === 'notification' ? 'notification' : 'watch' })
         } else {
           if (!peptides.has(id)) { set(a, 'missing'); break }
           logged.add(`${date}|${id}`)

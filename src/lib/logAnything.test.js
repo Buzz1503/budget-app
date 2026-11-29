@@ -318,3 +318,21 @@ describe('Insights: rests, pauses and restarts on the overlays and in effects', 
     expect(oncePerDay([{ kind: 'restart', date: SUN }, { kind: 'restart', date: SUN }, { kind: 'step-up', date: SUN }])).toHaveLength(2)
   })
 })
+
+describe('the snapshot section decodes on the Watch', () => {
+  it('dose is a number or null, never a supplement text', async () => {
+    const { logElseSection } = await import('../native/snapshot')
+    const state = { peptides: [reta], titration: {}, doseLogs: [], supplements: [{ id: 'mag', name: 'Magnesium', dose: '400 mg' }], supplementLogs: [],
+      asNeededItems: [{ id: 'an-dex', name: 'Dexamphetamine', units: ['mg'], step: 2.5 }], asNeededLogs: [{ itemId: 'an-dex', amount: 5, unit: 'mg', at: '2026-11-27T08:00:00Z' }], pushes: [], pauses: [] }
+    const le = logElseSection(state, SAT, new Date(2026, 10, 28, 9))
+    for (const e of le.all) expect(e.dose === null || typeof e.dose === 'number').toBe(true)
+    expect(le.all.find((e) => e.refId === 'mag')).toMatchObject({ dose: null, line: '400 mg', unit: null })
+    expect(le.all.find((e) => e.refId === 'an-dex')).toMatchObject({ dose: 5, unit: 'mg', step: 2.5, line: 'Last 5 mg' })
+  })
+  it('an as-needed item from the Watch without an amount takes the last one', async () => {
+    const { applyPendingActions } = await import('../native/actions')
+    const plan = applyPendingActions({ asNeededItems: [{ id: 'an-dex', units: ['mg'], step: 2.5 }], asNeededLogs: [{ itemId: 'an-dex', amount: 5, unit: 'mg', at: '2026-11-27T08:00:00Z' }] },
+      [{ id: 'x', type: 'logExtra', at: '2026-11-28T09:00:00.000Z', source: 'watch', payload: { kind: 'asNeeded', refId: 'an-dex' } }])
+    expect(plan.ops[0]).toMatchObject({ op: 'logAsNeeded', amount: 5, unit: 'mg' })
+  })
+})

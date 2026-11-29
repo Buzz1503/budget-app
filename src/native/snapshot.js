@@ -26,6 +26,7 @@ import { stockNotices } from './stockNotices'
 import { sleepSection } from './sleepSection'
 import { stackItems, allLogs, suggestions, recentItems, everything } from '../lib/logAnything'
 import { buildRungs } from '../lib/schedule'
+import { lastAmount } from '../sleep/logging'
 
 export const SNAPSHOT_SCHEMA = 1
 /**
@@ -351,9 +352,12 @@ export function logElseSection(state, today, now = new Date()) {
       const step = p ? (p.ladder?.step > 0 ? p.ladder.step : rungs.length > 1 ? round(rungs[1] - rungs[0], 3) : null) : a?.step ?? null
       const unitsPer = p && !isNasal(p) && i.dose ? round(unitsFor(p, 1), 3) : null
       const line = p ? [formatDose(i.dose, i.unit), i.units != null ? formatUnitsLong(i.units) : null].filter(Boolean).join(', ') : i.dose || ''
+      // the Crown's starting amount: a compound's dose, an as-needed item's last amount; a supplement has none
+      const last = a ? lastAmount(state.asNeededLogs || [], a.id) : null
+      const dose = p ? (typeof i.dose === 'number' ? i.dose : null) : a ? (last?.amount ?? a.step ?? null) : null
       return {
-        refId: i.id, kind: i.kind, name: i.name, line, chip: i.status?.chip || null,
-        dose: i.dose ?? null, unit: i.unit || a?.units?.[0] || null, step, unitsPer,
+        refId: i.id, kind: i.kind, name: i.name, line: line || (a && last ? `Last ${last.amount} ${last.unit}` : ''), chip: i.status?.chip || null,
+        dose, unit: p ? i.unit : a ? (last?.unit || a.units?.[0] || null) : null, step, unitsPer,
         resting: i.status?.kind === 'resting' || i.status?.kind === 'paused',
       }
     }
