@@ -2791,6 +2791,15 @@ const useStore = create(
             case 'snoozeOrder':
               get().snoozeOrder(o.peptideId)
               break
+            case 'logAnything':
+              get().logAnything(o.peptideId, { at: o.at, doseValue: o.doseValue, doseChoice: o.doseChoice, choice: 'once', source: o.source || 'watch' })
+              break
+            case 'takeAgain':
+              get().takeSupplement(o.supplementId, { at: o.at, source: 'watch' })
+              break
+            case 'restart':
+              get().restartCompound(o.peptideId, { from: o.date, quiet: true })
+              break
             case 'takeSupplement': {
               // a variable-amount supplement taken from the Watch or a notification: the last amount
               const supp = get().supplements.find((x) => x.id === o.supplementId)

@@ -276,3 +276,45 @@ describe('rest finished: one notification that day', () => {
     expect(buildSchedule({ ...base, peptides: [{ ...mots, cycleAnchors: ['2026-11-29'] }] }, { now }).some((n) => n.id.includes('restfinished'))).toBe(false)
   })
 })
+
+describe('the Watch and Siri', () => {
+  it('logExtra and restartCompound become store operations, once each (offline queue replays change nothing)', async () => {
+    const { applyPendingActions } = await import('../native/actions')
+    const state = { peptides: [kpv, mots], supplements: [{ id: 'mag', name: 'Magnesium' }], asNeededItems: [{ id: 'an-dex', name: 'Dexamphetamine', units: ['mg'] }], doseLogs: [], nativeState: { processedActionIds: ['old'] } }
+    const plan = applyPendingActions(state, [
+      { id: 'a1', type: 'logExtra', at: '2026-11-28T09:00:00.000Z', source: 'watch', payload: { kind: 'peptide', refId: 'kpv', dose: 200, doseChoice: 'new' } },
+      { id: 'a2', type: 'logExtra', at: '2026-11-28T09:01:00.000Z', source: 'siri', payload: { kind: 'peptide', refId: 'motsc' } },
+      { id: 'a3', type: 'restartCompound', at: '2026-11-28T09:02:00.000Z', source: 'siri', payload: { refId: 'motsc', date: SAT } },
+      { id: 'a4', type: 'logExtra', at: '2026-11-28T09:03:00.000Z', source: 'watch', payload: { kind: 'supplement', refId: 'mag' } },
+      { id: 'old', type: 'logExtra', at: '2026-11-28T09:04:00.000Z', source: 'watch', payload: { kind: 'peptide', refId: 'kpv' } },
+      { id: 'a5', type: 'logExtra', at: '2026-11-28T09:05:00.000Z', source: 'watch', payload: { kind: 'peptide', refId: 'gone' } },
+    ])
+    expect(plan.ops).toEqual([
+      { op: 'logAnything', peptideId: 'kpv', at: '2026-11-28T09:00:00.000Z', doseValue: 200, doseChoice: 'new', source: 'watch' },
+      { op: 'logAnything', peptideId: 'motsc', at: '2026-11-28T09:01:00.000Z', doseValue: null, doseChoice: 'once', source: 'siri' },
+      { op: 'restart', peptideId: 'motsc', date: SAT },
+      { op: 'takeAgain', supplementId: 'mag', at: '2026-11-28T09:03:00.000Z' },
+    ])
+    expect(plan.ignored).toEqual([{ id: 'old', reason: 'duplicate' }, { id: 'a5', reason: 'missing' }])
+  })
+  it('the snapshot carries suggested, recent and everything, with the Crown step and units', async () => {
+    const { logElseSection } = await import('../native/snapshot')
+    const state = { peptides: [reta, mots, kpv], titration: { reta: { level: 2 } }, doseLogs: [{ peptideId: 'motsc', date: '2026-11-27', loggedAt: new Date(2026, 10, 27, 8).toISOString() }], supplements: [], supplementLogs: [], asNeededItems: [], asNeededLogs: [], pushes: [], pauses: [] }
+    const le = logElseSection(state, SAT, new Date(2026, 10, 28, 8, 30))
+    expect(le.recent.map((e) => e.refId)).toEqual(['motsc'])
+    expect(le.suggested.map((e) => e.refId)).toEqual(['motsc'])
+    expect(le.all.map((e) => e.name)).toEqual(['KPV', 'MOTS-c', 'Retatrutide'])
+    const r = le.all.find((e) => e.refId === 'reta')
+    expect(r).toMatchObject({ dose: 6, unit: 'mg', step: 2, unitsPer: 10, line: '6 mg, 60 units', chip: 'Off day · Weekly' })
+    expect(le.all.find((e) => e.refId === 'motsc')).toMatchObject({ resting: true, chip: 'Resting since 3 Nov' })
+  })
+})
+
+describe('Insights: rests, pauses and restarts on the overlays and in effects', () => {
+  it('a pause is an off period; a restart shows once a day', async () => {
+    const { pauseEvents, oncePerDay } = await import('./useCompounds')
+    const ev = pauseEvents(bpc, [{ id: 'p', startedOn: '2026-11-01', endsOn: '2026-11-10', endedOn: null, peptideIds: ['bpc157'] }, { id: 'q', startedOn: '2026-11-01', peptideIds: null }], SUN)
+    expect(ev.map((e) => [e.kind, e.date])).toEqual([['stop', '2026-11-01'], ['restart', '2026-11-11']])
+    expect(oncePerDay([{ kind: 'restart', date: SUN }, { kind: 'restart', date: SUN }, { kind: 'step-up', date: SUN }])).toHaveLength(2)
+  })
+})

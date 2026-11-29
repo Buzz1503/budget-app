@@ -1108,6 +1108,158 @@
       "awakeMin": 21
     }
   },
+  "logElse": {
+    "suggested": [
+      {
+        "refId": "an-dex",
+        "kind": "asNeeded",
+        "name": "Dexamphetamine",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "mg",
+        "step": 2.5,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "an-restavit",
+        "kind": "asNeeded",
+        "name": "Restavit",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "tablets",
+        "step": 1,
+        "unitsPer": null,
+        "resting": false
+      }
+    ],
+    "recent": [
+      {
+        "refId": "an-dex",
+        "kind": "asNeeded",
+        "name": "Dexamphetamine",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "mg",
+        "step": 2.5,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "an-restavit",
+        "kind": "asNeeded",
+        "name": "Restavit",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "tablets",
+        "step": 1,
+        "unitsPer": null,
+        "resting": false
+      }
+    ],
+    "all": [
+      {
+        "refId": "bpc157",
+        "kind": "peptide",
+        "name": "BPC-157",
+        "line": "250 mcg, 10 units",
+        "chip": null,
+        "dose": 250,
+        "unit": "mcg",
+        "step": null,
+        "unitsPer": 0.04,
+        "resting": false
+      },
+      {
+        "refId": "an-dex",
+        "kind": "asNeeded",
+        "name": "Dexamphetamine",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "mg",
+        "step": 2.5,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "epithalon",
+        "kind": "peptide",
+        "name": "Epithalon",
+        "line": "5 mg, 20 units",
+        "chip": "Resting since 6 Oct",
+        "dose": 5,
+        "unit": "mg",
+        "step": null,
+        "unitsPer": 4,
+        "resting": true
+      },
+      {
+        "refId": "fish",
+        "kind": "supplement",
+        "name": "Fish oil",
+        "line": "2 capsules",
+        "chip": null,
+        "dose": "2 capsules",
+        "unit": null,
+        "step": null,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "an-restavit",
+        "kind": "asNeeded",
+        "name": "Restavit",
+        "line": "",
+        "chip": null,
+        "dose": null,
+        "unit": "tablets",
+        "step": 1,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "reta",
+        "kind": "peptide",
+        "name": "Reta",
+        "line": "3 mg, 30 units",
+        "chip": null,
+        "dose": 3,
+        "unit": "mg",
+        "step": null,
+        "unitsPer": 10,
+        "resting": false
+      },
+      {
+        "refId": "semax",
+        "kind": "peptide",
+        "name": "Semax",
+        "line": "1 spray (200 mcg)",
+        "chip": "Already logged ",
+        "dose": 1,
+        "unit": "spray",
+        "step": null,
+        "unitsPer": null,
+        "resting": false
+      },
+      {
+        "refId": "tb500",
+        "kind": "peptide",
+        "name": "TB-500",
+        "line": "2 mg, 40 units",
+        "chip": null,
+        "dose": 2,
+        "unit": "mg",
+        "step": null,
+        "unitsPer": 20,
+        "resting": false
+      }
+    ]
+  },
   "notifications": {
     "timeSensitive": true,
     "restarts": true,

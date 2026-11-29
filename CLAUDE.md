@@ -30,8 +30,8 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Charts: `TrendChart.jsx`, maths `src/body/chartPoints.ts`, `BodyChart.jsx`, lanes `Lanes.jsx`; `--series-*` colours only; ranges
   fit the data (14 days min), under 3 points is a list; suspect scale weights are left out until kept (`readingReviews`).
   Imports (`src/body/import`, IO `src/lib/importFiles.js`): Evolt PDFs, Withings zip/CSV/Medical Report, scan JSON; only add.
-- Heart (`src/health/heart.ts`, `useHeart.js`, `HeartView.jsx`; Body › Recovery › Heart, Home RHR): 5-min night HR, periods by dose,
-  95% CI status vs `heartSettings.reference` (null = 8 weeks before Retatrutide), `switches`; never word doses as equivalent (test scans).
+- Heart (`heart.ts`, `useHeart.js`, `HeartView.jsx`; Sleep › Heart): 5-min night HR, dose periods, 95% CI vs `heartSettings.reference`
+  (null = 8 weeks before Retatrutide), `switches`; never word doses as equivalent (test scans).
 ## Sleep (Apple Health only)
 - One source per night (`buildNights`, by source name, never blended); `healthSettings.sleepSource` (null = any Apple Watch) from
   More › Health › Sleep source (`src/sleep/sources.ts`). A missed night uses the next source, `fallback: true` ("Other source"), out of
@@ -44,15 +44,15 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
   (`autoContext.ts`, Open-Meteo `src/lib/weather.js` position and dates only), outliers (`outliers.ts`; `excludedNights` marks nights
   `excluded`, out of every analysis, never deleted). Apnea "Screen, not a diagnosis", nightmares. Association never cause, n shown.
 ## Sauna
-- `saunaSessions`, `saunaSettings`, `saunaTimer` (backed up); `src/sauna` (`sauna.ts`, `saunaEffects.ts`, `analytics.ts` + `ANALYTICS`,
-  `insights.ts`). Session on day D = night D, morning D+1; no statistic uses a day before the first session. Health via
-  `saunaHealthContext.js`; Watch Cool down reads HR 5 min after Stop; rating `SaunaRatingSheet`; no HR → `hrAround`.
+- `saunaSessions`, `saunaSettings`, `saunaTimer` (backed up); `src/sauna` (`sauna.ts`, `saunaEffects.ts`, `analytics.ts`, `insights.ts`).
+  Day D = night D, morning D+1; nothing before the first session. Watch Cool down 5 min after Stop; `SaunaRatingSheet`; no HR → `hrAround`.
 ## Compounds and stock
 - `isDue(compound, date, { pushes, pauses })` (`src/lib/due.js`) is the only answer to "owed on a date"; Home omits pauses.
   Rests are not missed; pushes never land in a rest; stock walks day by day (`runOutWalk.js`); restarts via `restartDose`, `rungOn`.
-- One open vial per compound; what is left is never stored: `remainingMg` (`src/lib/vials.js`) = total less doses since
-  `activatedAt` plus adjustments. `vials.js` is the authority (`vialChangeNeeded`, `changeVial`, `forecastRunOut`, `stockRows`).
-  Order by = run-out minus `orderLeadDays` (14). UI `components/stock` (`VialPromptHost.jsx`, `StockRoom.jsx`).
+- Log anything (`src/lib/logAnything.js`, `components/log`, store `logAnything`): any item any day; off-schedule = `extra`, Restart adds
+  `cycleAnchors` (`cycleStart`, history kept), Make today day 1 moves `scheduleWeekdays`; Watch/Siri queue `logExtra`, `restartCompound`.
+- One open vial each; what is left is never stored: `remainingMg` = total less doses since `activatedAt` plus adjustments. `vials.js`
+  is the authority (`vialChangeNeeded`, `changeVial`, `forecastRunOut`, `stockRows`); order by = run-out minus 14 days; `components/stock`.
 ## Photos and tape
 - Photos (`PhotosSection.jsx`, `components/photos`): resized before storing (`src/lib/photoImage.js`, 2000 px, 0.85, 480 px thumb).
   Adjust stores `align` { scale, x, y, rotation } on the photo (`src/lib/photoAlign.ts`), never edits the image; compare and grid draw

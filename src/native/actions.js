@@ -17,7 +17,9 @@ export const ACTION_TYPES = ['logDose', 'logSlot', 'skipDose', 'snoozeDose', 'pu
   // what the Watch reports about itself: a Pepito complication on the face, its battery
   'watchStatus',
   // the rating step after a Watch session
-  'saunaRating']
+  'saunaRating',
+  // "Log something else" (Watch, Siri): any item, any day, as Just this once; and a restart
+  'logExtra', 'restartCompound']
 /** How many applied action ids are remembered, so a replayed queue changes nothing. */
 export const REMEMBER_IDS = 500
 
@@ -83,6 +85,31 @@ export function applyPendingActions(state, actions = [], { dueOn = null } = {}) 
         ops.push(live.length > 1 || p.group
           ? { op: 'logCoDraw', peptideIds: live, date, at: a.at }
           : { op: 'logDose', peptideId: live[0], date, at: a.at })
+        applied.push(a.id)
+        break
+      }
+      case 'logExtra': {
+        // anything in the stack, on any day: logged as Just this once (Extra when not due),
+        // with a changed dose when the Crown moved it ('once' or 'new')
+        const kind = p.kind || 'peptide'
+        const id = p.refId
+        if (kind === 'supplement') {
+          if (!supplements.has(id)) { set(a, 'missing'); break }
+          ops.push({ op: 'takeAgain', supplementId: id, at: a.at })
+        } else if (kind === 'asNeeded') {
+          if (!asNeeded.has(id)) { set(a, 'missing'); break }
+          ops.push({ op: 'logAsNeeded', itemId: id, amount: p.amount ?? p.dose, unit: p.unit, at: p.takenAt || a.at, source: a.source })
+        } else {
+          if (!peptides.has(id)) { set(a, 'missing'); break }
+          logged.add(`${date}|${id}`)
+          ops.push({ op: 'logAnything', peptideId: id, at: a.at, doseValue: p.dose ?? null, doseChoice: p.doseChoice === 'new' ? 'new' : 'once', source: a.source === 'siri' ? 'siri' : 'watch' })
+        }
+        applied.push(a.id)
+        break
+      }
+      case 'restartCompound': {
+        if (!peptides.has(p.refId)) { set(a, 'missing'); break }
+        ops.push({ op: 'restart', peptideId: p.refId, date })
         applied.push(a.id)
         break
       }

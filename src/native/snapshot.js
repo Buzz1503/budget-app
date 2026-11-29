@@ -24,6 +24,8 @@ import { toMg } from '../lib/calc'
 import { vialAskAfter, isOutOfStock } from '../lib/vials'
 import { stockNotices } from './stockNotices'
 import { sleepSection } from './sleepSection'
+import { stackItems, allLogs, suggestions, recentItems, everything } from '../lib/logAnything'
+import { buildRungs } from '../lib/schedule'
 
 export const SNAPSHOT_SCHEMA = 1
 /**
@@ -318,6 +320,8 @@ export function buildSnapshot(state, { now = new Date(), verdictOf = null, readi
     stock: stockSection(state, now),
     // As-needed items with their last amounts, and the overnight recording switch.
     sleep: sleepSection(state, now, { bedtime, wake, localDate, lastNight }),
+    // "Log something else" on the Watch (suggested and recent) and Siri (everything, by name)
+    logElse: logElseSection(state, today, now),
     notifications: {
       timeSensitive: ns.timeSensitive !== false,
       restarts: ns.restarts !== false,
@@ -327,5 +331,38 @@ export function buildSnapshot(state, { now = new Date(), verdictOf = null, readi
       nudges: ns.nudges !== false,
       nudgeDelayMin: ns.nudgeDelayMin || 90,
     },
+  }
+}
+
+/**
+ * The Watch's "Log something else": suggested and recent items in any state
+ * (off day, resting, paused, already logged), and everything for Siri. Each
+ * carries what the Crown needs: the dose, its step and syringe units per unit.
+ */
+export function logElseSection(state, today, now = new Date()) {
+  try {
+    const items = stackItems(state, today, { unitsOf: (p, d) => (isNasal(p) ? null : unitsFor(p, d)) }).filter((i) => i.kind !== 'group')
+    const logs = allLogs(state)
+    const due = new Set(items.filter((i) => i.kind === 'peptide' && i.status?.kind === 'due').map((i) => i.key))
+    const entry = (i) => {
+      const p = i.kind === 'peptide' ? (state.peptides || []).find((x) => x.id === i.id) : null
+      const a = i.kind === 'asNeeded' ? (state.asNeededItems || []).find((x) => x.id === i.id) : null
+      const rungs = p ? buildRungs(p.ladder) : []
+      const step = p ? (p.ladder?.step > 0 ? p.ladder.step : rungs.length > 1 ? round(rungs[1] - rungs[0], 3) : null) : a?.step ?? null
+      const unitsPer = p && !isNasal(p) && i.dose ? round(unitsFor(p, 1), 3) : null
+      const line = p ? [formatDose(i.dose, i.unit), i.units != null ? formatUnitsLong(i.units) : null].filter(Boolean).join(', ') : i.dose || ''
+      return {
+        refId: i.id, kind: i.kind, name: i.name, line, chip: i.status?.chip || null,
+        dose: i.dose ?? null, unit: i.unit || a?.units?.[0] || null, step, unitsPer,
+        resting: i.status?.kind === 'resting' || i.status?.kind === 'paused',
+      }
+    }
+    return {
+      suggested: suggestions(items, logs, now, { exclude: due }).map(entry),
+      recent: recentItems(items, logs).map(entry),
+      all: everything(items).map(entry),
+    }
+  } catch {
+    return { suggested: [], recent: [], all: [] }
   }
 }

@@ -25,6 +25,10 @@ public struct PendingAction: Codable, Equatable, Identifiable, Sendable {
         case saunaRating
         /// Watch sleep mode, no longer sent (Start sleep was removed); kept so older queued actions still decode
         case sleepMode
+        /// "Log something else" (Watch, Siri): any item, any day, as Just this once (payload.kind, refId, dose, doseChoice once or new)
+        case logExtra
+        /// "Restart MOTS-c": a resting or paused compound starts again today with the same plan (payload.refId)
+        case restartCompound
     }
     public enum Source: String, Codable, Sendable {
         case widget, notification, siri, watch, liveActivity, app
@@ -101,6 +105,9 @@ public struct PendingAction: Codable, Equatable, Identifiable, Sendable {
         public var cramps: Bool?
         public var electrolytes: Bool?
         public var waterMl: Int?
+        // log something else: a dose changed with the Crown, and whether it is the new dose
+        public var dose: Double?
+        public var doseChoice: String?
 
         public init(date: String? = nil, slot: String? = nil, kind: String? = nil, refId: String? = nil, refIds: [String]? = nil,
                     supplementIds: [String]? = nil, group: Bool? = nil, answer: String? = nil, startedAt: Double? = nil, stoppedAt: Double? = nil,
@@ -111,7 +118,8 @@ public struct PendingAction: Codable, Equatable, Identifiable, Sendable {
                     amount: Double? = nil, unit: String? = nil, takenAt: String? = nil, drinks: Int? = nil, factors: [String]? = nil,
                     rested: Int? = nil, dreams: String? = nil,
                     complication: Bool? = nil, battery: Double? = nil,
-                    feel: Int? = nil, lightheaded: Bool? = nil, headache: Bool? = nil, cramps: Bool? = nil, electrolytes: Bool? = nil, waterMl: Int? = nil) {
+                    feel: Int? = nil, lightheaded: Bool? = nil, headache: Bool? = nil, cramps: Bool? = nil, electrolytes: Bool? = nil, waterMl: Int? = nil,
+                    dose: Double? = nil, doseChoice: String? = nil) {
             self.date = date; self.slot = slot; self.kind = kind; self.refId = refId; self.refIds = refIds
             self.supplementIds = supplementIds; self.group = group; self.answer = answer; self.startedAt = startedAt; self.stoppedAt = stoppedAt
             self.targetMin = targetMin; self.tempC = tempC; self.rounds = rounds; self.autoEnded = autoEnded
@@ -123,6 +131,7 @@ public struct PendingAction: Codable, Equatable, Identifiable, Sendable {
             self.complication = complication; self.battery = battery
             self.feel = feel; self.lightheaded = lightheaded; self.headache = headache; self.cramps = cramps
             self.electrolytes = electrolytes; self.waterMl = waterMl
+            self.dose = dose; self.doseChoice = doseChoice
         }
     }
 }
@@ -137,6 +146,18 @@ public extension PendingAction {
     static func log(group: Snapshot.Group, source: Source, at: Date = Date()) -> PendingAction {
         PendingAction(type: .logDose, at: at, source: source,
                       payload: Payload(date: group.date, kind: "peptide", refIds: group.refIds, group: true))
+    }
+
+    /// Log something else: Just this once, at the usual dose or one changed with the Crown.
+    static func logExtra(_ entry: Snapshot.LogElse.Entry, dose: Double? = nil, doseChoice: String? = nil, source: Source, at: Date = Date()) -> PendingAction {
+        PendingAction(type: .logExtra, at: at, source: source,
+                      payload: Payload(kind: entry.kind, refId: entry.refId, dose: dose, doseChoice: doseChoice))
+    }
+
+    /// Restart a resting or paused compound today, same plan.
+    static func restart(refId: String, source: Source, at: Date = Date()) -> PendingAction {
+        PendingAction(type: .restartCompound, at: at, source: source,
+                      payload: Payload(date: DoseBoard.dateString(at), refId: refId))
     }
 
     static func skip(_ item: Snapshot.Item, date: String, source: Source, at: Date = Date()) -> PendingAction {
