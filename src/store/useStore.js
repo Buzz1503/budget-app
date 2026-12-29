@@ -26,6 +26,7 @@ import { currentRung, cycleInfo, addDaysStr, resolveDoseChange, levelStateOn } f
 import { pushDestination, isDue } from '../lib/due'
 import { reanchoredWeekdays, restartedPeptide } from '../lib/logAnything'
 import { isMyBlend, partsOfDose, nextBlend, blendCompoundFields, splitPart, recipeLine, kpvGhkBlend } from '../lib/blends'
+import { planStocktake, STOCKTAKE_2026_12_29 } from '../lib/stocktake'
 import { enrichPeptide } from '../lib/reference'
 import { toPeptide } from '../lib/wizardDefaults'
 import { countEntries } from '../lib/backup'
@@ -116,6 +117,8 @@ function initialState() {
     wakeReasons: {},
     // nights left out of every analysis by choice (outlier nights): { [date]: { reason, at } }
     excludedNights: {},
+    // stocktakes applied: [{ id, label, date, appliedAt, removed }] (the empty rows removed are kept here)
+    stocktakes: [],
     // overnight outside temperature per night from Open-Meteo: { [date]: { avgC, minC, at } }
     weatherNights: {},
     weatherSettings: { lat: -27.6, lon: 153.12, place: 'Rochedale South, Brisbane', enabled: true },
@@ -1822,6 +1825,59 @@ const useStore = create(
         }))
         return get().lastVialChange
       },
+      // ---------- stocktake ----------
+      /**
+       * Apply a stocktake as a count adjustment on sealed vials: matched rows
+       * set to the count, new compounds (stock only) and batches created,
+       * sealed stock not on the list set to 0 (never deleted), empty
+       * duplicates without history removed. Open vials are not touched. Kept in
+       * the stock history under the stocktake's name; one undo puts it all back.
+       */
+      applyStocktake(take = STOCKTAKE_2026_12_29) {
+        const s = get()
+        const plan = planStocktake(s, take)
+        const before = { peptides: s.peptides, vials: s.vials, stockAdjustments: s.stockAdjustments, titration: s.titration, stocktakes: s.stocktakes }
+        const now = new Date()
+        const stamp = (batchId, peptideId, from, to) => ({
+          id: `sa-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`, batchId, peptideId, from, to, delta: to - from,
+          reason: take.label, stocktake: take.id, at: now.toISOString(), date: take.date,
+        })
+        const created = plan.createCompounds.map((c) => ({
+          id: c.id, name: c.name, route: 'SubQ', startDate: take.date, startedOn: take.date, frequency: 'daily', timing: 'Flexible', slot: 'AM',
+          cycleOnDays: 0, cycleOffDays: 0, onProtocol: false,
+          ladder: { floor: 0, step: 0, intervalWeeks: 1, ceiling: 0, unit: 'mg' },
+          recon: { vialMg: c.vialMg, bacMl: 2, expiryDays: 28 },
+          ...(c.preBlend ? { blend: { kind: 'pre' } } : {}),
+        }))
+        const adjustments = []
+        const byId = new Map(s.vials.map((v) => [v.id, v]))
+        const updates = new Map(plan.updates.map((u) => [u.batchId, u]))
+        let vials = s.vials.map((v) => {
+          if (!updates.has(v.id)) return v
+          const { to, vendor } = updates.get(v.id)
+          const renamed = vendor ? { vendor } : {}
+          if (to === (v.qtyOnHand || 0)) return vendor ? { ...v, ...renamed } : v
+          adjustments.push(stamp(v.id, v.peptideId, v.qtyOnHand || 0, to))
+          return { ...v, ...renamed, qtyOnHand: to, qtyPurchased: Math.max(v.qtyPurchased ?? 0, to) }
+        })
+        vials = vials.filter((v) => !plan.remove.includes(v.id))
+        plan.createBatches.forEach((c, i) => {
+          const id = `vial-${now.getTime()}-${i}-${Math.random().toString(36).slice(2, 5)}`
+          vials.push({ id, peptideId: c.peptideId, vialMg: c.vialMg, usdPerVial: null, vendor: c.vendor, lot: '', sealedExpiry: '', coaKey: null, drawProfiles: [], addedAt: now.toISOString(), qtyPurchased: c.count, qtyOnHand: c.count, ...(c.label ? { label: c.label } : {}) })
+          adjustments.push(stamp(id, c.peptideId, 0, c.count))
+        })
+        set((st) => ({
+          peptides: [...st.peptides, ...created],
+          titration: { ...st.titration, ...Object.fromEntries(created.map((c) => [c.id, { level: 0, levelStartDate: take.date }])) },
+          vials,
+          stockAdjustments: [...(st.stockAdjustments || []), ...adjustments],
+          stocktakes: [...(st.stocktakes || []), { id: take.id, label: take.label, date: take.date, appliedAt: now.toISOString(), removed: plan.remove.map((id) => byId.get(id)).filter(Boolean) }],
+        }))
+        get().showToast(`${take.label} applied: ${plan.after.total} sealed vials`, () => set(before), { dwell: 10000 })
+        get()._refreshVialPrompts()
+        return plan
+      },
+
       // ---------- blends ----------
       /**
        * Save a blend made here: a compound of its own (type Blend), not on the

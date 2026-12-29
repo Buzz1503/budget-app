@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import useStore, { todayStr } from '../store/useStore'
+import StocktakeCard from './stock/StocktakeCard'
 import { blankBatch, openVialRemainingMg, groupStock } from '../lib/stock'
 import { drawdown, emptiesInWords, FREQUENCIES } from '../lib/drawdown'
 import { putBlob, getBlob, deleteBlob } from '../lib/blobStore'
@@ -60,6 +61,8 @@ export default function StockRoom({ goTo }) {
 
   return (
     <div className="space-y-4" data-testid="stock-room">
+      {/* the 29 Dec 2026 stocktake, until it is applied */}
+      <StocktakeCard />
       <div className="flex gap-2">
         <button onClick={() => setAdding(true)} data-testid="add-stock"
           className="btn-primary flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-sm font-black">
