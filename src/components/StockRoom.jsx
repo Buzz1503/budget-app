@@ -79,7 +79,7 @@ export default function StockRoom({ goTo }) {
       )}
 
       <div className="space-y-2" data-testid="stock-groups">
-        {rows.map((r) => <StockRow key={r.peptideId} row={r} onOpen={() => setDetailId(r.peptideId)} />)}
+        {rows.map((r) => (r.blend ? <BlendStockRow key={r.peptideId} row={r} onOpen={() => setDetailId(r.peptideId)} /> : <StockRow key={r.peptideId} row={r} onOpen={() => setDetailId(r.peptideId)} />))}
         {others.map((g) => (
           <button key={g.peptideId} onClick={() => setDetailId(g.peptideId)} data-testid="stock-group" data-peptide={g.peptideId}
             className="card block w-full p-4 text-left">
@@ -103,6 +103,44 @@ export default function StockRoom({ goTo }) {
       <OrderArrivedSheet open={adding} onClose={() => setAdding(false)} />
       <CountCheck open={counting} onClose={() => setCounting(false)} />
       <VialSheet peptideId={detailId} onClose={() => setDetailId(null)} goTo={goTo} peptides={peptides} />
+    </div>
+  )
+}
+
+/**
+ * A blend made here: the open batch's liquid level and doses left, how many
+ * more batches its parts can make, and Mix a new batch (with the recipe).
+ */
+function BlendStockRow({ row: r, onOpen }) {
+  const mix = useStore((s) => s.mixBlendBatch)
+  const level = r.open && r.vialMg ? Math.max(0, Math.min(1, r.openRemainingMg / r.vialMg)) : 0
+  return (
+    <div className="card p-4" data-testid="stock-group" data-peptide={r.peptideId} data-blend="true">
+      <button onClick={onOpen} className="block w-full text-left">
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 truncate text-[17px] font-semibold">{r.name}</p>
+          <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>My blend</span>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-3)' }} />
+        </div>
+        <div className="mt-2 flex items-center gap-3">
+          {/* the open batch's liquid level */}
+          <span className="relative h-10 w-5 shrink-0 overflow-hidden rounded-[6px]" style={{ background: 'var(--surface-sunk)' }} aria-hidden="true" data-testid="blend-level">
+            <span className="absolute inset-x-0 bottom-0" style={{ height: `${level * 100}%`, background: 'var(--series-sleep, var(--text-2))', opacity: 0.8 }} />
+          </span>
+          <span className="min-w-0 flex-1">
+            {r.open
+              ? <span className="text-[15px] font-semibold tabular-nums">{r.dosesLeft ?? 0} {r.dosesLeft === 1 ? 'dose' : 'doses'} left in this batch</span>
+              : <span className="text-[15px] font-semibold">No batch mixed</span>}
+            <span className="block text-sm font-medium tabular-nums" style={{ color: r.canMix ? 'var(--text-2)' : 'var(--warn)' }} data-testid="blend-can-mix">
+              {r.canMix ? `Can mix ${r.canMix} more from stock` : 'Not enough of a part in stock to mix another'}
+            </span>
+          </span>
+        </div>
+        {r.expiry?.showUseBy && <p className="mt-1 text-sm font-medium tabular-nums" style={{ color: r.expiry.expired ? 'var(--danger)' : 'var(--warn)' }}>{r.expiry.useBy}</p>}
+      </button>
+      <button onClick={() => mix(r.peptideId)} disabled={!r.canMix} className="mt-3 w-full rounded-full py-2.5 text-xs font-black disabled:opacity-40" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} data-testid="blend-mix-batch">
+        Mix a new batch
+      </button>
     </div>
   )
 }

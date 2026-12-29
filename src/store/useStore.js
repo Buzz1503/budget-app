@@ -25,6 +25,7 @@ import { seedTests as seedBloodTests, seedMarkers as seedBloodMarkers } from '..
 import { currentRung, cycleInfo, addDaysStr, resolveDoseChange, levelStateOn } from '../lib/schedule'
 import { pushDestination, isDue } from '../lib/due'
 import { reanchoredWeekdays, restartedPeptide } from '../lib/logAnything'
+import { isMyBlend, partsOfDose, nextBlend, blendCompoundFields, splitPart, recipeLine, kpvGhkBlend } from '../lib/blends'
 import { enrichPeptide } from '../lib/reference'
 import { toPeptide } from '../lib/wizardDefaults'
 import { countEntries } from '../lib/backup'
@@ -46,6 +47,20 @@ import {
   SNOOZE_ORDER_DAYS, recipeFor,
 } from '../lib/vials'
 import { DEFAULT_FX_USD_TO_AUD, referenceUsdPerVial } from '../lib/cost'
+
+/** v28: add the KPV + GHK-Cu blend once, stock only, with nothing logged and nothing on the protocol. */
+export function migrateKpvGhkBlend(s) {
+  const peptides = s.peptides || []
+  if (peptides.some((p) => p.blend && /kpv/i.test(p.name) && /ghk/i.test(p.name))) return s
+  const t = format(new Date(), 'yyyy-MM-dd')
+  const blend = kpvGhkBlend(peptides, t)
+  const fields = blendCompoundFields(blend, peptides)
+  const peptide = {
+    id: 'blend-kpv-ghkcu', name: blend.name, route: 'SubQ', startDate: t, startedOn: t, frequency: 'daily', timing: 'Flexible', slot: 'AM',
+    cycleOnDays: 0, cycleOffDays: 0, onProtocol: false, blend, ...fields,
+  }
+  return { ...s, peptides: [...peptides, peptide], titration: { ...(s.titration || {}), [peptide.id]: { level: 0, levelStartDate: t } } }
+}
 
 export const todayStr = () => format(new Date(), 'yyyy-MM-dd')
 /** Local date and minutes after midnight for an epoch ms. */
@@ -760,6 +775,8 @@ const useStore = create(
           peptides: [...s.peptides, peptide],
           titration: { ...s.titration, [id]: { level: 0, levelStartDate: t } },
         }))
+        // stock only (a blend not added yet, a vial bought for later): no run, no start, until it goes on the protocol
+        if (peptide.onProtocol === false) return id
         get()._openRun(id, peptide.startedOn)
         get()._recordDoseEvent(id, 'start', {
           date: peptide.startedOn,
@@ -995,6 +1012,12 @@ const useStore = create(
         }
         // logged on a day it was not due ("Just this once"): counts everywhere, marked Extra
         if (opts.extra) log.extra = true
+        // a blend: the amount of each part, from the recipe its open batch was mixed with
+        if (p.blend) {
+          const version = s.openVials[peptideId]?.blendVersion ?? null
+          const blend = version != null ? { ...p.blend, versions: (p.blend.versions || []).filter((v) => v.version === version) } : p.blend
+          log.parts = partsOfDose(blend, doseMg, t)
+        }
         set((st) => ({ doseLogs: [...st.doseLogs, log] }))
         if (opts.prompt !== false) get()._queueVialPrompt(peptideId)
         return p
@@ -1771,6 +1794,8 @@ const useStore = create(
         const s = get()
         const peptide = s.peptides.find((x) => x.id === peptideId)
         if (!peptide) return null
+        // a blend made here has no sealed vials of its own: the next one is a new batch, mixed from its parts
+        if (isMyBlend(peptide) && openNext) return get().mixBlendBatch(peptideId, { reason })
         const open = s.openVials[peptideId]
         if (open?.unlinked) return null
         const now = new Date()
@@ -1797,6 +1822,129 @@ const useStore = create(
         }))
         return get().lastVialChange
       },
+      // ---------- blends ----------
+      /**
+       * Save a blend made here: a compound of its own (type Blend), not on the
+       * protocol until it is added. An edit keeps every earlier recipe: it
+       * applies from the next batch, and past logs keep the recipe they were
+       * logged with.
+       */
+      saveBlend({ id = null, name, waterMl, doseUnits, parts }) {
+        const s = get()
+        const t = todayStr()
+        const prev = id ? s.peptides.find((x) => x.id === id) : null
+        const blend = nextBlend(prev?.blend || null, { name, waterMl, doseUnits, parts, kind: 'mine' }, t)
+        const fields = blendCompoundFields(blend, s.peptides)
+        if (prev) {
+          const before = { ...prev }
+          set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? { ...x, name, shortName: '', blend, ladder: fields.ladder, recon: fields.recon } : x)) }))
+          get().showToast(`${name} saved, from the next batch`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })), { dwell: 10000 })
+          return id
+        }
+        const newId = get().addPeptide({
+          id: `blend-${Date.now()}`, name, frequency: 'daily', timing: 'Flexible', slot: 'AM', route: 'SubQ',
+          onProtocol: false, blend, ...fields,
+        })
+        if (newId) get().showToast(`${name} saved. Add it to your protocol when you want to use it`, () => get()._removeBlend(newId), { dwell: 10000 })
+        return newId
+      },
+      /** Undo a blend just made: it has no logs yet, so it goes. A blend with history is never removed. */
+      _removeBlend(id) {
+        const s = get()
+        if (s.doseLogs.some((l) => l.peptideId === id)) return false
+        set((st) => ({
+          peptides: st.peptides.filter((x) => x.id !== id),
+          doseEvents: (st.doseEvents || []).filter((e) => e.peptideId !== id),
+          runs: Object.fromEntries(Object.entries(st.runs || {}).filter(([k]) => k !== id)),
+        }))
+        return true
+      },
+      /** On the protocol (scheduled, reminded, due) or stock only. */
+      setOnProtocol(id, on) {
+        const before = get().peptides.find((x) => x.id === id)
+        if (!before) return
+        const t = todayStr()
+        // going on the protocol today starts it today: the schedule and tenure count from here
+        set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? { ...x, onProtocol: !!on, ...(on && before.onProtocol === false ? { startDate: t, startedOn: t } : {}) } : x)) }))
+        if (on && before.onProtocol === false) {
+          get()._openRun(id, t)
+          get()._recordDoseEvent(id, 'start', { date: t, to: before.ladder?.floor ?? null, unit: before.ladder?.unit ?? null })
+        }
+        get().showToast(`${before.shortName || before.name} ${on ? 'added to your protocol' : 'is stock only now'}`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })), { dwell: 10000 })
+      },
+      /**
+       * Mix a new batch of a blend. Each part comes out of its own stock: whole
+       * vials go into the batch as they are (sealed count down by one each); a
+       * part drawn from a mixed vial comes out of that compound's open vial,
+       * and when that does not hold enough, the next sealed one is opened and
+       * the rest drawn from it. The blend's old batch is finished and the new
+       * one opened, mixed today. One undo for all of it.
+       */
+      mixBlendBatch(blendId, { reason = 'empty' } = {}) {
+        const s0 = get()
+        const blendP = s0.peptides.find((x) => x.id === blendId)
+        if (!blendP?.blend) return null
+        const before = { vials: s0.vials, openVials: s0.openVials, finishedVials: s0.finishedVials, stockAdjustments: s0.stockAdjustments, peptides: s0.peptides }
+        const now = new Date()
+        const t = todayStr()
+        const label = blendP.name
+        for (const part of blendP.blend.parts) {
+          if (!part.compoundId) continue
+          const { whole, drawMg } = splitPart(part)
+          let short = 0
+          for (let i = 0; i < whole; i++) {
+            const st = get()
+            const batch = st.vials.filter((v) => v.peptideId === part.compoundId && (v.qtyOnHand || 0) > 0)
+              .sort((a, b) => (a.vialMg === part.sourceVialMg ? 0 : 1) - (b.vialMg === part.sourceVialMg ? 0 : 1) || String(a.addedAt || '').localeCompare(String(b.addedAt || '')))[0]
+            if (batch) get().adjustVialQty(batch.id, -1, `mixed into ${label}`)
+            else short += part.sourceVialMg || 0
+          }
+          let need = drawMg + short
+          for (let guard = 0; need > 1e-9 && guard < 50; guard++) {
+            const st = get()
+            const open = st.openVials[part.compoundId]
+            const left = hasOpenVial(open) ? Math.max(0, openRemainingMg(open, st.doseLogs, st.sharedDraws)) : 0
+            if (left <= 1e-9) {
+              const changed = get().startNewVial(part.compoundId, { reason: 'empty' })
+              if (!changed?.opened) break
+              continue
+            }
+            const take = Math.min(left, need)
+            set((st2) => ({
+              openVials: { ...st2.openVials, [part.compoundId]: { ...st2.openVials[part.compoundId], adjustments: [...(st2.openVials[part.compoundId].adjustments || []), { id: `adj-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, mg: -Math.round(take * 1e6) / 1e6, reason: `drawn into ${label}`, at: now.toISOString() }] } },
+            }))
+            need -= take
+          }
+        }
+        // the blend's own vial: the old batch finished, the new one open and mixed today
+        const st = get()
+        const res = changeVial({ peptide: blendP, open: st.openVials[blendId], vials: [], doseLogs: st.doseLogs, sharedDraws: st.sharedDraws, reason, openNext: false, now, todayStr: t })
+        const totalMg = blendP.blend.parts.reduce((n, x) => n + (x.mg || 0), 0)
+        const open = {
+          id: `open-${now.getTime()}-${Math.random().toString(36).slice(2, 5)}`, peptideId: blendId, batchId: null,
+          vialMg: Math.round(totalMg * 1e6) / 1e6, volumeMl: blendP.blend.waterMl, reconstitutedAt: t, activatedAt: now.toISOString(),
+          lot: '', vendor: '', adjustments: [], expiryAskedOn: null, needsMixing: false, blendVersion: blendP.blend.version,
+        }
+        const recipe = recipeLine(blendP.blend)
+        set((s2) => ({
+          openVials: { ...s2.openVials, [blendId]: open },
+          finishedVials: res.finished ? [...(s2.finishedVials || []), res.finished] : s2.finishedVials,
+          vialPrompts: s2.vialPrompts.filter((x) => x.peptideId !== blendId),
+          lastVialChange: null,
+        }))
+        get().showToast(`New batch of ${label}. ${recipe}`, () => set(before), { dwell: 10000 })
+        get()._refreshVialPrompts()
+        return { opened: true, blend: true, recipe, open }
+      },
+      /** The KPV + GHK-Cu blend, once (a new install and the v28 migration both ask for it). */
+      ensureKpvGhkBlend() {
+        const s = get()
+        if (s.peptides.some((x) => x.blend && /kpv/i.test(x.name) && /ghk/i.test(x.name))) return null
+        const b = kpvGhkBlend(s.peptides, todayStr())
+        const fields = blendCompoundFields(b, s.peptides)
+        return get().addPeptide({ id: 'blend-kpv-ghkcu', name: b.name, frequency: 'daily', timing: 'Flexible', slot: 'AM', route: 'SubQ', onProtocol: false, blend: b, ...fields })
+      },
+
       /** Take back the change just made (offered for ten seconds). */
       undoVialChange() {
         const s = get()
@@ -3388,7 +3536,7 @@ const useStore = create(
     }),
     {
       name: 'peptide-command-center', // storage key is history — renaming it would orphan existing data
-      version: 27,
+      version: 28,
       storage: createJSONStorage(() => safeStorage),
       // Saves written before a release can't pick new library entries up from
       // the seed, so each version bump backfills them here — once. Deleting one
@@ -3428,6 +3576,8 @@ const useStore = create(
           const fixed = repairStartPoint(s.measurements || [], s.bodyStart)
           if (fixed.repaired) s = { ...s, measurements: fixed.measurements, bodyStart: fixed.bodyStart }
         }
+        // v28: the KPV + GHK-Cu blend, ready in the compounds list (not on the protocol)
+        if (s && from < 28) s = migrateKpvGhkBlend(s)
         return s
       },
       partialize: (s) => {

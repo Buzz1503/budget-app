@@ -6,6 +6,7 @@ import {
 import { HEALTH_BUILD } from '../health/ui'
 import useLowStockDot from '../lib/useLowStock'
 import BackfillSheet from './BackfillSheet'
+import { useLogSheet } from '../lib/nav'
 
 /**
  * More, as grouped inset lists.
@@ -34,6 +35,8 @@ const SECTIONS = [
     links: [
       { id: 'wizard', label: 'Build / rebuild my protocol', desc: 'Add, remove or edit anything I take', icon: Wand2 },
       { id: 'protocol', label: 'Protocol overview', desc: 'Everything I’m on, at a glance', icon: ClipboardList },
+      // a sheet, not a screen: the blend builder
+      { id: 'blend', label: 'Make a blend', desc: 'Mix your own: two or more compounds in one vial', icon: Combine, blend: true },
       { id: 'supplements', label: 'Supplements', desc: 'What I take daily, AM and PM', icon: Pill },
       { id: 'history', label: 'History & adherence', desc: 'Every dose, rates, shareable summary', icon: History },
       // a sheet, not a screen: it is a correction to make and be done with
@@ -91,7 +94,7 @@ export default function MoreHub({ goTo }) {
             {section.links.map((l) => (
               <button
                 key={l.id}
-                onClick={() => (l.sheet ? setBackfill(true) : goTo(l.id))}
+                onClick={() => (l.blend ? useLogSheet.getState().showBlend('new') : l.sheet ? setBackfill(true) : goTo(l.id))}
                 data-testid={`more-${l.id}`}
                 className="flex w-full items-center gap-4 p-4 text-left"
               >

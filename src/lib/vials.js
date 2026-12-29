@@ -226,6 +226,27 @@ export function sealedMgOf(vials = [], peptideId) {
   return vials.filter((v) => v.peptideId === peptideId).reduce((n, v) => n + Math.max(0, v.qtyOnHand || 0) * (v.vialMg || 0), 0)
 }
 
+// -------------------------------------------------------------- blends
+
+/** mg of a compound available to mix a blend from: its open vial's remainder plus every sealed vial. */
+export function availableMg(compoundId, { vials = [], openVials = {}, doseLogs = [], sharedDraws = [] }) {
+  const open = openVials[compoundId]
+  const openMg = hasOpenVial(open) ? Math.max(0, remainingMg(open, doseLogs, sharedDraws)) : 0
+  return openMg + sealedMgOf(vials, compoundId)
+}
+
+/** Batches of a blend made here that can be mixed from stock now: whichever part runs out first decides. */
+export function canMix(blendPeptide, ctx) {
+  const parts = blendPeptide?.blend?.parts || []
+  if (!parts.length) return 0
+  let n = Infinity
+  for (const p of parts) {
+    if (!p.compoundId || !(p.mg > 0)) return 0
+    n = Math.min(n, Math.floor(availableMg(p.compoundId, ctx) / p.mg + EPS))
+  }
+  return Number.isFinite(n) ? n : 0
+}
+
 /**
  * Is stock being counted for this compound at all? A compound that has never
  * had a vial recorded (nothing open, nothing sealed, nothing ever finished) has
@@ -429,13 +450,16 @@ export function stockRows({
     if (p.archived) continue
     const open = openVials[p.id] || null
     const tState = titration[p.id]
-    const sealed = sealedCountOf(vials, p.id)
-    const untracked = !isTracked(open, vials, p.id)
-    const sealedMg = sealedMgOf(vials, p.id)
+    // a blend made here keeps no sealed vials: what it has is the batches its parts can still make
+    const mine = p.blend?.kind === 'mine'
+    const mixable = mine ? canMix(p, { vials, openVials, doseLogs, sharedDraws }) : 0
+    const sealed = mine ? mixable : sealedCountOf(vials, p.id)
+    const untracked = mine ? false : !isTracked(open, vials, p.id)
+    const sealedMg = mine ? mixable * (p.recon?.vialMg || 0) : sealedMgOf(vials, p.id)
     const isOpen = hasOpenVial(open)
     const left = isOpen ? remainingMg(open, doseLogs, sharedDraws) : 0
     const setUp = !needsProtocolSetup(p)
-    const out = isOutOfStock(open, vials, p.id)
+    const out = mine ? (!isOpen && mixable === 0 && !!open?.finished) : isOutOfStock(open, vials, p.id)
     const lead = orderLeadDays(p)
     let runOutDate = null
     let orderBy = null
@@ -471,6 +495,9 @@ export function stockRows({
       leadDays: lead,
       expiry: expiryOf(open, p, todayStr),
       needsMixing: isOpen && !!open.needsMixing && !open.reconstitutedAt,
+      // a blend made here: "Can mix 9 more from stock"
+      blend: mine,
+      canMix: mine ? mixable : null,
     })
   }
   // order first what has to be ordered first; out of stock leads; nothing to forecast sinks

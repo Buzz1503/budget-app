@@ -126,9 +126,12 @@ export const useLogSheet = create((set) => ({
   /** the Restart and Pause sheets, by compound id */
   restartId: null,
   pauseId: null,
+  /** the blend builder: 'new' or a blend's compound id to edit */
+  blendId: null,
   show: (itemKey = null) => set({ open: true, itemKey }),
   hide: () => set({ open: false, itemKey: null }),
   showRestart: (restartId) => set({ restartId }),
   showPause: (pauseId) => set({ pauseId }),
-  hideSheets: () => set({ restartId: null, pauseId: null }),
+  hideSheets: () => set({ restartId: null, pauseId: null, blendId: null }),
+  showBlend: (blendId = 'new') => set({ blendId }),
 }))

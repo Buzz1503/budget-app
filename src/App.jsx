@@ -222,7 +222,7 @@ export default function App() {
   const vp = useVisualViewport()
 
   // a long press on the Today tab opens "Log something else"
-  const logSheetOpen = useLogSheet((st) => st.open || !!st.restartId || !!st.pauseId)
+  const logSheetOpen = useLogSheet((st) => st.open || !!st.restartId || !!st.pauseId || !!st.blendId)
   const pressTimer = useRef(null)
   const pressed = useRef(false)
   const startPress = (id) => {

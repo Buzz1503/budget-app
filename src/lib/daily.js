@@ -39,7 +39,10 @@ export function weekdayPickCount(frequency) {
 
 // A peptide added from the compound list starts with no protocol — we never
 // invent dosing values, so it stays out of the due list until the user sets it.
+// A compound kept as stock only (onProtocol: false: a blend not added yet, a
+// vial bought for later) is the same: never due, never reminded, never missed.
 export function needsProtocolSetup(peptide) {
+  if (peptide?.onProtocol === false) return true
   return !(peptide?.ladder?.ceiling > 0) || !(peptide?.recon?.vialMg > 0) || !(peptide?.recon?.bacMl > 0)
 }
 
