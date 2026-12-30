@@ -1,8 +1,6 @@
 # Pepito+
-
 React 18 + Vite PWA (GitHub Pages) and the same code wrapped by Capacitor 8 as an iOS app (bundle id com.buzz.pepito).
 State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives in `src/lib`, `src/health`, `src/body`, `src/sauna`, `src/sleep`.
-
 ## Commands
 - `npm test` (vitest once, never watch) · `npm run typecheck` · `npm run lint` · `npm run e2e` (background dev server on :5174)
 - `npm run build:web` (Pages, base /budget-app/, SW) · `npm run build:native` (`dist-native`) · `npm run cap:sync` (+ `cap sync ios`)
@@ -15,8 +13,11 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Design: dark only, Inter, tabular numbers, spacing 4/8/12/16/20/24/32/40/56, radii 10/14/20/pill, colour only where it carries
   meaning, no coloured icon tiles. Easy to read: `components/ui/Glance.jsx` + `src/lib/glance.ts` (AnswerLine, StatRow, DeltaChip by
   `betterOf`, StatusDot, InfoButton, ProgressRow), three text levels; every chart passes `src/body/chartGlance.ts`.
-- Tabs (`src/lib/nav.js`: one home each, 2 taps max, routes via `openDestination`): Today (readiness and last night card, log, sauna row),
+- Tabs (`src/lib/nav.js`: one home each, 2 taps max, routes via `openDestination`): Today (readiness line, progress, due, rows, + menu),
   Sleep (Last night, Heart, Trends), Body (Composition, Measurements, Photos), Insights (Compounds, Sleep Lab, Sauna), More. Lazy screens.
+- Feel (`components/ui/Interact.jsx`, pure `src/lib/interact.js`): `settings.motion` Full/Calm/Off (Reduce Motion caps at Calm),
+  `haptic(kind)` via `PepitoHaptics.swift`, SwipeRow, ContextMenu, RollingNumber; every action toasts 6 s with an exact undo (`_snapshotUndo`,
+  audited in `undoAudit` 30 days; Watch/widgets `undoDose`). Today logic `src/lib/today.js`; sheets drag down and grow from their card.
 - Removed earlier, data kept: Symptoms "how I feel", daily check-in, Supplies (gear), Body › Training; Sleep sounds, Watch movement
   recording and Watch Start sleep (`nightExtras.sounds/restless`, `soundsLog`, `sleepModeLog` stay; `src/sleep/removed.test.js` guards).
 ## Health (native only)
@@ -39,7 +40,7 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Restless (`src/sleep/restless.ts`): wake-ups 2 min+ (`wakeEvents`, shared with What happened), awake minutes, fragmentation, HR
   spikes (10 bpm over the night's median for 2 min+, time over the line estimated between readings, `spikeRule`).
 - Last night (`SleepTab.jsx`, `SleepMain.jsx`, `tabView.ts`): verdict, Wake-ups card (`wakeDetail.ts`, `WakeCard.jsx`; why-I-woke
-  `wakeReasons`, asked once on Today), vs your normal, stages, what shaped it, 14 nights, debt, tonight. Detail: night card, vitals.
+  `wakeReasons`, asked once at the top), vs your normal, stages, what shaped it, 14 nights, debt, tonight. Detail: night card, vitals.
 - Sleep Lab (`src/sleep/analysis`, worker `src/lib/compute`; Insights): good vs bad nights (`goodBad.ts`, BH at 10%), automatic context
   (`autoContext.ts`, Open-Meteo `src/lib/weather.js` position and dates only), outliers (`outliers.ts`; `excludedNights` marks nights
   `excluded`, out of every analysis, never deleted). Apnea "Screen, not a diagnosis", nightmares. Association never cause, n shown.
@@ -53,6 +54,8 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Blends (`src/lib/blends.js`, `BlendBuilder.jsx`): `peptide.blend` (mine/pre, versioned recipe), stock maths on total mg, logs carry `parts`
   (`expandBlendLogs`), batches via `mixBlendBatch`. `onProtocol: false` = stock only, never due. Stocktakes `src/lib/stocktake.js`, undoable.
 - One open vial each; left = total less doses since `activatedAt` plus adjustments (`remainingMg`). `vials.js` is the authority (`stockRows`).
+  Stock cards (`stock/VialCard.jsx`, `src/lib/stockView.js`): urgency order, one status word (past order-by = Overdue), tap a sealed vial
+  (`openSealedVial`), `bumpSealed`, `binAndOpen`; the count is monthly and lists only what may be off (`mayBeOff`).
 ## Photos and tape
 - Photos (`PhotosSection.jsx`, `components/photos`): resized before storing (`src/lib/photoImage.js`, 2000 px, 0.85, 480 px thumb).
   Adjust stores `align` { scale, x, y, rotation } on the photo (`src/lib/photoAlign.ts`), never edits the image; compare and grid draw
@@ -68,12 +71,9 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Watch: Home is a menu; only a running sauna opens straight to its screen. Sleep tile and complication are read-only (last night's
   score or hours, tap for a summary from `sleep.lastNight`). Backups `autoBackup.js` (14 kept), PDFs `src/lib/pdf`, local error log.
 ## After every push
-After the final push, always end the chat reply with a section titled How to update my phone. It contains: (a) the direct download
-link for the pushed branch as a zip, in the form https://github.com/OWNER/REPO/archive/refs/heads/BRANCH.zip with the real owner,
-repo and branch filled in; (b) the link to open a pull request for the branch (https://github.com/OWNER/REPO/compare/BRANCH?expand=1);
-(c) numbered plain-English steps, matching how this project is actually built and installed on my iPhone, from downloading or
-pulling the code through to the app running on my phone, including any merge step, build commands, npx cap sync ios, opening Xcode,
-choosing my iPhone and pressing Run; (d) anything I must do once for this specific change (for example new permissions, settings to
-check, or a Shortcut to delete). Write it for a smart beginner, no jargon without a plain explanation.
-Owner/repo from `git remote get-url origin` (Buzz1503/budget-app); steps per the README: `npm install`, `npm run cap:sync`, then
-`npm run cap:open` (opens `ios/App/App.xcodeproj` in Xcode), pick the iPhone, Run.
+After the final push, end the reply with a section titled How to update my phone: (a) the branch zip,
+https://github.com/OWNER/REPO/archive/refs/heads/BRANCH.zip with the real values; (b) the pull request link,
+https://github.com/OWNER/REPO/compare/BRANCH?expand=1; (c) numbered plain-English steps from downloading or pulling the code to the app
+running on my iPhone (any merge, build commands, npx cap sync ios, opening Xcode, choosing my iPhone, Run); (d) anything to do once for
+this change (permissions, settings, a Shortcut to delete). For a smart beginner, no unexplained jargon. Owner/repo from
+`git remote get-url origin` (Buzz1503/budget-app); per the README: `npm install`, `npm run cap:sync`, `npm run cap:open`, pick the iPhone, Run.

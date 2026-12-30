@@ -55,10 +55,14 @@ export function reasonFx(code) {
 // ---- lazy singleton loader ----
 let _promise = null
 
+let _built = null
+/** The matrix if it has loaded already, else null (so a screen can draw its groups on the first frame). */
+export function loadedMatrix() { return _built }
+
 export function loadMatrix() {
   if (!_promise) {
     _promise = import('../data/peptide_mix_matrix.json')
-      .then((mod) => build(mod.default || mod))
+      .then((mod) => (_built = build(mod.default || mod)))
       .catch((e) => { _promise = null; throw e })
   }
   return _promise

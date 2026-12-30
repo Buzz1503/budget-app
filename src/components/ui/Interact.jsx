@@ -219,11 +219,15 @@ export function RollingNumber({ value, className, style, testid }) {
   const level = useMotionLevel()
   const text = String(value ?? '')
   const chars = text.split('')
+  // Off, or nothing to roll: plain text
+  if (level === 'off' || !/\d/.test(text)) return <span className={`num ${className || ''}`} style={style} data-testid={testid}>{text}</span>
   return (
-    <span className={`num inline-flex overflow-hidden ${className || ''}`} style={{ ...style, lineHeight: 1.15, height: '1.15em', verticalAlign: '-0.24em' }} data-testid={testid} aria-label={text}>
+    <span className={`num relative inline-flex overflow-hidden ${className || ''}`} style={{ ...style, lineHeight: 1.15, height: '1.15em', verticalAlign: '-0.24em' }} data-testid={testid}>
+      {/* the value as text, for VoiceOver, copy and anything that reads the page; the columns are drawn */}
+      <span className="rn-text">{text}</span>
       {chars.map((c, i) => {
         const key = chars.length - i // from the right, so units stay put as the value grows
-        if (!/\d/.test(c)) return <span key={`s${key}`} aria-hidden>{c}</span>
+        if (!/\d/.test(c)) return <span key={`s${key}`} aria-hidden="true" className="rn-glyph" data-c={c} />
         return <Digit key={`d${key}`} d={Number(c)} level={level} />
       })}
     </span>
@@ -232,14 +236,15 @@ export function RollingNumber({ value, className, style, testid }) {
 
 function Digit({ d, level }) {
   return (
-    <span aria-hidden className="relative inline-block" style={{ height: '1.15em', width: '0.62em' }}>
+    <span aria-hidden="true" className="relative inline-block" style={{ height: '1.15em', width: '0.62em' }}>
       <motion.span className="absolute left-0 top-0 flex flex-col" initial={false}
         animate={{ y: `${-d * 1.15}em` }} transition={springFor(level, { stiffness: 300, damping: 26 })}>
-        {Array.from({ length: 10 }, (_, n) => <span key={n} style={{ height: '1.15em' }}>{n}</span>)}
+        {DIGITS.map((n) => <span key={n} className="rn-glyph" data-c={n} style={{ height: '1.15em' }} />)}
       </motion.span>
     </span>
   )
 }
+const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 /** A ring that fills on a spring; `bounce` changing makes it pop once. */
 export function SpringRing({ value, max = 1, size = 56, stroke = 6, color = 'var(--accent)', track = 'var(--surface-sunk)', bounce, children, testid }) {

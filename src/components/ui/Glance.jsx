@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RollingNumber } from './Interact'
 import { Info, ChevronRight } from 'lucide-react'
 import Modal from './Modal'
 import { chip, statusOf, STATUS_LEGEND, TONE_COLOR, richParts } from '../../lib/glance'
@@ -47,11 +48,14 @@ export function Support({ children, className = '', clamp = true }) {
 }
 
 /** A number with its unit smaller and grey. */
+/** Numbers that change (a new scan, a new night) roll between digits; words stay words. */
+const rolls = (v) => v != null && /^[-+−]?[\d.,: ]+$/.test(String(v)) && /\d/.test(String(v))
+
 export function Num({ value, unit, size = 'md', color = 'var(--text)' }) {
   const cls = size === 'xl' ? 't-metric' : size === 'lg' ? 'text-[26px] font-extrabold tracking-tight' : 'text-[17px] font-semibold'
   return (
     <span className="whitespace-nowrap tabular-nums" data-testid="num">
-      <span className={cls} style={{ color }}>{value ?? '–'}</span>
+      <span className={cls} style={{ color }}>{rolls(value) ? <RollingNumber value={value} /> : (value ?? '–')}</span>
       {unit && <span className="ml-0.5 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>{unit}</span>}
     </span>
   )
@@ -156,7 +160,7 @@ export function StatRow({ label, value, unit, from, to, dp, metric, delta, delta
       {(from !== undefined || value != null) && <span className="shrink-0 whitespace-nowrap tabular-nums text-[17px] font-semibold" data-testid="stat-value">
         {from !== undefined
           ? <>{<span style={{ color: 'var(--text-2)' }}>{fmt(from)}</span>}<span className="mx-1" style={{ color: 'var(--text-3)' }}>→</span>{fmt(to)}</>
-          : fmt(value)}
+          : rolls(fmt(value)) ? <RollingNumber value={fmt(value)} /> : fmt(value)}
         {unit && <span className="ml-0.5 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>{unit}</span>}
       </span>}
       {(delta != null || chipText) && <DeltaChip metric={metric} delta={delta} unit={deltaUnit} dp={deltaDp} text={chipText} tone={chipTone} />}

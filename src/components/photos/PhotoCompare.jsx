@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { haptic } from '../../lib/feedback'
 import { format, parseISO } from 'date-fns'
 import Modal from '../ui/Modal'
 import AlignedPhoto, { PhotoFrame } from './AlignedPhoto'
@@ -48,7 +49,7 @@ export default function PhotoCompare({ photos, maxWidth = 300 }) {
         <button className={`${chip} left-2`} onClick={() => setPicking('a')} data-testid="compare-chip-a">{photoDate(a.date)}</button>
         <button className={`${chip} right-2`} onClick={() => setPicking('b')} data-testid="compare-chip-b">{photoDate(b.date)}</button>
       </PhotoFrame>
-      <input type="range" min="0" max="100" value={pos} onChange={(e) => setPos(+e.target.value)} aria-label="Before and after"
+      <input type="range" min="0" max="100" value={pos} onChange={(e) => { const v = +e.target.value; if (Math.floor(v / 10) !== Math.floor(pos / 10)) haptic('tick'); setPos(v) }} aria-label="Before and after"
         className="mt-3 w-full" style={{ accentColor: 'var(--accent)' }} data-testid="compare-slider" />
       <p className="text-center text-xs font-medium" style={{ color: 'var(--text-2)' }}>Drag to compare. Tap a date to choose another photo.</p>
       <PhotoPicker open={!!picking} title={picking === 'a' ? 'Before' : 'After'} photos={photos} selected={picking === 'a' ? a.id : b.id}

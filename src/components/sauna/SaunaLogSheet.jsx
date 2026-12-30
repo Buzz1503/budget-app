@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '../../lib/feedback'
 import { Minus, Plus, ChevronDown } from 'lucide-react'
 import useStore, { todayStr } from '../../store/useStore'
 import Modal from '../ui/Modal'
@@ -10,7 +11,7 @@ const nowLocal = () => { const d = new Date(); return { date: todayStr(), minute
 
 /** A big minus, the value, a big plus. Holds a number between min and max. */
 export function Stepper({ label, value, onChange, step = 1, min = 0, max = 999, unit, testid }) {
-  const set = (v) => onChange(Math.min(max, Math.max(min, v)))
+  const set = (v) => { haptic('tick'); onChange(Math.min(max, Math.max(min, v))) }
   return (
     <div data-testid={testid}>
       <p className="t-caption mb-1" style={{ color: 'var(--text-3)' }}>{label}</p>

@@ -9,7 +9,10 @@ import { slotOf } from '../lib/daily'
 import { formatDose, formatUnitsLong, unitsFor, round, isNasal } from '../lib/calc'
 import { displayName } from '../lib/naming'
 import { tenureFor, milestonesFor } from '../lib/tenure'
-import { loadMatrix, LIB_TO_COMPOUND } from '../lib/mixMatrix'
+import { loadMatrix, loadedMatrix, LIB_TO_COMPOUND } from '../lib/mixMatrix'
+
+// start loading the mix matrix with the screen, so the draw-together groups are there on the first frame
+loadMatrix().catch(() => { /* groups stay off */ })
 import { planShots, MAX_GROUP_ML } from '../lib/grouping'
 import { useStockRows } from '../lib/useStock'
 import { stockAlertsFor } from '../lib/vials'
@@ -187,7 +190,7 @@ export default function Home({ goTo }) {
   }, [backupMeta, doseLogs, symptomLogs, measurements, photos])
 
   // ---- draw-together groups: one row each ----
-  const [matrix, setMatrix] = useState(null)
+  const [matrix, setMatrix] = useState(() => loadedMatrix())
   const injectable = useMemo(() => slotDue.filter((p) => !isNasal(p)), [slotDue])
   useEffect(() => {
     if (matrix || injectable.length < 2) return
@@ -371,10 +374,6 @@ export default function Home({ goTo }) {
           )}
         </div>
 
-        <CoachTip id="log-button" when={slotDue.length > 0}>
-          Swipe a row right to log it, left to skip. Hold a row for more. Undo sits on the toast if you mis-tap.
-        </CoachTip>
-
         {/* 4 · the doses: full rows, swipe right to log, left to skip; groups and blends are one row */}
         {slotComplete && !doneOpen && (
           <button onClick={() => setDoneOpen(true)} className="card flex w-full items-center gap-3 px-4 py-3 text-left" data-testid="slot-done-collapsed">
@@ -397,6 +396,10 @@ export default function Home({ goTo }) {
             <Press onClick={() => setSlot(slot === 'AM' ? 'PM' : 'AM')} className="rounded-full px-3 py-2 text-[13px] font-bold" style={{ background: 'var(--surface-sunk)' }}>See {slot === 'AM' ? 'PM' : 'AM'}</Press>
           </div>
         )}
+        <CoachTip id="log-button" when={slotDue.length > 0}>
+          Swipe a row right to log it, left to skip. Hold a row for more. Undo sits on the toast if you mis-tap.
+        </CoachTip>
+
         {(plan?.groups || []).filter((g) => g.separate).map((g, i) => (
           <p key={i} className="flex items-start gap-2 px-1 text-[13px] font-medium leading-relaxed" data-testid="separate-note" style={{ color: 'var(--text-2)' }}>
             <ShieldCheck size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--warn)' }} />

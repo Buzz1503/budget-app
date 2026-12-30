@@ -344,6 +344,8 @@ struct TodayRow: View {
         Image(systemName: done ? "checkmark.circle.fill" : "circle")
             .font(.system(size: 28, weight: done ? .semibold : .regular))
             .foregroundStyle(done ? ink.accent : Color.white.opacity(0.45))
+            // the tick draws itself in when the log lands, the way the app's row does
+            .contentTransition(.symbolEffect(.replace.downUp))
             .frame(width: 28, height: 28)
             .pepitoAccentable()
             .invalidatableContent()

@@ -114,6 +114,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
     private func receive(_ info: [String: Any]) {
         if let live = LiveSauna.from(message: info) {
             DispatchQueue.main.async { SaunaActivityController.shared.live(live) }
+            // the running timer on the phone pulses with it; stays on the device
+            PepitoBridgePlugin.emit("saunaLive", ["heartRate": live.heartRate ?? 0, "at": live.at, "paused": live.paused])
             return
         }
         let decoder = JSONDecoder()

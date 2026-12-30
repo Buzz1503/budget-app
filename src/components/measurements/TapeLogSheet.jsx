@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 import useStore, { todayStr } from '../../store/useStore'
 import Modal from '../ui/Modal'
+import { haptic } from '../../lib/feedback'
 import { METRIC_BY_KEY, refPhrase } from '../../lib/metrics'
 import {
   TAPE_SITES, TAPE_SITE_BY_KEY, TAPE_TIP, sheetSites, prefill, entryFromSheet, stepValue,
@@ -23,7 +24,7 @@ function Stepper({ k, value, touched, onChange, how }) {
         {how && <span className="mt-0.5 block text-[13px] font-medium leading-snug" style={soft} data-testid={`tape-how-${k}`}>{how}</span>}
       </span>
       <button type="button" className={btn} style={{ background: 'var(--surface-sunk)' }} aria-label={`${site.label} down 0.1 cm`}
-        onClick={() => onChange(stepValue(value, -0.1))} data-testid={`tape-minus-${k}`}><Minus size={18} /></button>
+        onClick={() => { haptic('tick'); onChange(stepValue(value, -0.1)) }} data-testid={`tape-minus-${k}`}><Minus size={18} /></button>
       <input type="text" inputMode="decimal" value={text} aria-label={`${site.label} in cm`} data-testid={`tape-input-${k}`}
         onChange={(e) => {
           setText(e.target.value)
@@ -33,7 +34,7 @@ function Stepper({ k, value, touched, onChange, how }) {
         className="input w-[76px] !px-2 !py-2 text-center text-[17px] font-semibold tabular-nums"
         style={touched ? { borderColor: 'var(--accent)' } : undefined} />
       <button type="button" className={btn} style={{ background: 'var(--surface-sunk)' }} aria-label={`${site.label} up 0.1 cm`}
-        onClick={() => onChange(stepValue(value, 0.1))} data-testid={`tape-plus-${k}`}><Plus size={18} /></button>
+        onClick={() => { haptic('tick'); onChange(stepValue(value, 0.1)) }} data-testid={`tape-plus-${k}`}><Plus size={18} /></button>
     </div>
   )
 }

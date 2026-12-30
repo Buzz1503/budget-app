@@ -152,6 +152,8 @@ export async function startNativeSync() {
   startBackups(bridgeOn)
   try {
     await bridgeOn('openRoute', ({ route }) => { if (route) useNativeFeed.getState().setHealth({ route }) })
+    // the Watch's live heart rate during a sauna, for the timer ring's pulse (kept in memory only)
+    await bridgeOn('saunaLive', ({ heartRate, at, paused }) => { useNativeFeed.setState({ saunaLive: heartRate ? { heartRate, at, paused: !!paused } : null }) })
     const { route } = await PepitoBridge.takeRoute()
     if (route) useNativeFeed.getState().setHealth({ route })
   } catch { /* nothing to open */ }

@@ -18,5 +18,7 @@ export const useNativeFeed = create((set) => ({
   openCount: false,
   // the evening prompt's Log: the Sleep tab opens the evening sheet and clears this
   openEvening: false,
+  // { heartRate, at, paused } from the Watch while a sauna runs; never stored
+  saunaLive: null,
   setHealth: (patch) => set(patch),
 }))

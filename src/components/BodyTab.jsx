@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, Suspense, lazy } from 'react'
+import { haptic } from '../lib/feedback'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Ruler, PersonStanding, LineChart as LineChartIcon, Plus, Trash2, Play,
@@ -660,7 +661,7 @@ function ModelSection() {
               <div className="mt-3">
                 <div className="flex items-center gap-2">
                   <Play size={14} style={{ color: 'var(--text)' }} />
-                  <input type="range" min="0" max={points.length - 1} value={clampedIdx} onChange={(e) => setIdx(+e.target.value)} className="w-full" style={{ accentColor: 'var(--text)' }} />
+                  <input type="range" min="0" max={points.length - 1} value={clampedIdx} onChange={(e) => { haptic('tick'); setIdx(+e.target.value) }} className="w-full" style={{ accentColor: 'var(--text)' }} />
                 </div>
                 <div className="mt-1 flex justify-between text-xs font-bold" style={{ color: 'var(--text-2)' }}>
                   <span>{format(parseISO(points[0].date), 'd MMM')}</span>

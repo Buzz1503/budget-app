@@ -41,7 +41,7 @@ struct DosesScreen: View {
         .navigationDestination(isPresented: $asNeeded) { AsNeededScreen() }
         .navigationDestination(isPresented: $logElse) { LogElseScreen() }
         .onChange(of: WatchHome.doseScreen(store.snapshot, now: Date())?.allLogged ?? false) { _, done in
-            if done { bounce += 1 }
+            if done { bounce += 1; WatchHaptic.play("complete") }
         }
         // the tick left a vial about empty: one question right after it
         .sheet(item: Binding(
@@ -51,7 +51,7 @@ struct DosesScreen: View {
             ScrollView {
                 WatchVialQuestionContent(
                     name: q.name,
-                    onYes: { WKInterfaceDevice.current().play(.success); store.answerVial(q, yes: true) },
+                    onYes: { WatchHaptic.play("vialOpen"); store.answerVial(q, yes: true) },
                     onStill: { WKInterfaceDevice.current().play(.click); store.answerVial(q, yes: false) })
             }
         }
@@ -70,7 +70,7 @@ struct DosesScreen: View {
             ScrollView {
                 WatchDosesContent(screen: screen, loggedAt: store.loggedAt, willSync: store.willSync,
                                   onLog: { row in
-                                      WKInterfaceDevice.current().play(.success)
+                                      WatchHaptic.play("log")
                                       withAnimation(.snappy) { store.log(row) }
                                   },
                                   onSkip: { row in
@@ -88,7 +88,7 @@ struct DosesScreen: View {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Spacer()
                     Button {
-                        WKInterfaceDevice.current().play(.success)
+                        WatchHaptic.play("log")
                         withAnimation(.snappy) { store.logAll(due) }
                     } label: {
                         WatchLogAllLabel(count: due.count, verb: due.first?.verb ?? "Log")
@@ -454,5 +454,25 @@ struct SleepScreen: View {
         }
         .navigationTitle("Last night")
         .containerBackground(WatchBG.home, for: .navigation)
+    }
+}
+
+/// The phone's haptic language on the Watch, so a log feels the same on both:
+/// log a soft double tap, complete a rising three-beat, undo the reverse of log,
+/// vialOpen a short pop.
+enum WatchHaptic {
+    static func play(_ kind: String) {
+        let d = WKInterfaceDevice.current()
+        switch kind {
+        case "log": d.play(.click); after(0.11) { d.play(.click) }
+        case "complete": d.play(.click); after(0.13) { d.play(.directionUp) }; after(0.28) { d.play(.success) }
+        case "undo": d.play(.directionDown); after(0.11) { d.play(.click) }
+        case "warn": d.play(.retry)
+        case "vialOpen": d.play(.start)
+        default: d.play(.click)
+        }
+    }
+    private static func after(_ s: Double, _ f: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f)
     }
 }
