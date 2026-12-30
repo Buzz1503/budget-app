@@ -24,6 +24,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 let failures = 0
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -441,9 +449,7 @@ await step('4e · a report attaches, survives a reload and is in the backup', as
 await step('5 · "Change dose" is on the Home card and moves the protocol', async () => {
   await nav('Today')
   await toastGone()
-  const first = page.locator('[data-testid="row-overflow"]').first()
-  await first.scrollIntoViewIfNeeded()
-  await first.click()
+  await holdRow(page.locator('[data-testid="log-row"]').first())
   await page.waitForTimeout(500)
   const action = page.locator('[data-testid="change-dose"]')
   if (!(await action.count())) throw new Error('no "Change dose" in the overflow menu')
@@ -518,9 +524,7 @@ await step('5d · the same change is offered on the compound page', async () => 
   await nav('Today')
   await toastGone()
   // tapping a row logs the dose — the compound page is behind "About"
-  const row = page.locator('[data-testid="row-overflow"]').first()
-  await row.scrollIntoViewIfNeeded()
-  await row.click()
+  await holdRow(page.locator('[data-testid="log-row"]').first())
   await page.waitForTimeout(500)
   await page.click('[data-testid="open-compound-sheet"]')
   await page.waitForTimeout(1000)
@@ -541,8 +545,7 @@ await step('5e · undo puts the dose back where it was', async () => {
   const id = s0.peptides[0].id
   await nav('Today')
   await toastGone()
-  const first = page.locator('[data-testid="row-overflow"]').first()
-  await first.click()
+  await holdRow(page.locator('[data-testid="log-row"]').first())
   await page.waitForTimeout(500)
   await page.locator('[data-testid="change-dose"]').click()
   await page.waitForTimeout(800)

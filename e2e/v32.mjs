@@ -19,6 +19,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 let failures = 0
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -48,9 +56,9 @@ const text = async (sel) => (await page.locator(sel).first().textContent()) || '
 // as soon as a test logs it. Always reach for one that is still outstanding.
 const liveRow = () => page.locator('[data-testid="log-row"]:not([data-done])')
 const shutMenus = async () => {
-  const open = page.locator('[data-testid="row-menu"]')
+  const open = page.locator('[data-testid="context-menu"]')
   while (await open.count()) {
-    await page.locator('[data-testid="row-overflow"][aria-expanded="true"]').first().click()
+    await page.keyboard.press('Escape')
     await page.waitForTimeout(350)
   }
 }
@@ -108,9 +116,9 @@ await step('2 · Mix tool still there, log-together still reachable', async () =
     (els, name) => els.findIndex((e) => e.getAttribute('aria-label') === name),
     await row.getAttribute('aria-label'),
   )
-  await page.locator('[data-testid="row-overflow"]').nth(i).click()
+  await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
   await page.waitForTimeout(500)
-  if (!(await page.locator('[data-testid="row-menu"]').count())) throw new Error('the overflow menu did not open')
+  if (!(await page.locator('[data-testid="context-menu"]').count())) throw new Error('the overflow menu did not open')
   if (!(await page.locator('[data-testid="row-codraw"]').count())) {
     throw new Error('Log together is not in the overflow menu')
   }
@@ -164,7 +172,7 @@ await step('3 · Skip and Vial done live behind the overflow, not on the card', 
   const i = await page.locator('[data-testid="log-row"]').evaluateAll(
     (els) => els.findIndex((e) => e.dataset.done !== 'true'))
   if (i < 0) throw new Error('nothing left outstanding to open')
-  await page.locator('[data-testid="row-overflow"]').nth(i).click()
+  await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
   await page.waitForTimeout(500)
   if (!(await page.locator('[data-testid="skip-peptide"]').count())) throw new Error('Skip missing from the menu')
   await shutMenus()

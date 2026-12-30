@@ -1901,6 +1901,17 @@ const useStore = create(
        * Undo a logged row after its toast has gone (tap the row, or swipe it
        * left). The same reversal as the toast, put through the audit trail.
        */
+      /** Change the dose recorded on a log (not the protocol). Stock follows; one Undo. */
+      setLogDose(logId, doseValue) {
+        const v = Number(doseValue)
+        if (!(v > 0)) return false
+        const undo = get()._snapshotUndo(['doseLogs', 'openVials', 'vialPrompts'])
+        get().editLog(logId, { doseValue: v })
+        const log = get().doseLogs.find((l) => l.id === logId)
+        const p = get().peptides.find((x) => x.id === log?.peptideId)
+        get().showToast(`${p?.shortName || p?.name || 'Dose'} changed to ${v} ${p?.ladder?.unit || ''}`.trim(), undo)
+        return true
+      },
       undoRowLog(peptideId, dateStr = null) {
         const t = dateStr || todayStr()
         const undo = get()._snapshotUndo(['doseLogs', 'injectionRecords'])

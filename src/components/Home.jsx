@@ -208,7 +208,6 @@ export default function Home({ goTo }) {
     return planShots(items, (a, b) => matrix.lookup(a, b)?.verdict || null)
   }, [matrix, unloggedInjectable, titration])
   const groups = useMemo(() => (plan?.groups || []).filter((g) => g.items.length > 1), [plan])
-  const grouped = useMemo(() => new Set(groups.flatMap((g) => g.items.map((i) => i.id))), [groups])
   const openGroup = (group) => { setSelected(new Set(group.items.map((i) => i.id))); setCoDraw(true) }
 
   const stockRows = useStockRows()
@@ -277,7 +276,7 @@ export default function Home({ goTo }) {
     onSkipNow: () => skipMany([p.id]),
     onSkipWhy: () => setSkipping({ kind: 'peptide', ids: [p.id], name: p.name }),
     onUnskip: () => unskipToday(p.id),
-    onChangeDose: () => useLogSheet.getState().show(`p:${p.id}`),
+    onChangeDose: () => setDosing(p.id),
     canPush: canPushOn(p, { pushes, loggedIds: loggedToday, skippedIds, dateStr: t }),
     pushedFrom: pushedLabel(pushes, p.id, t),
     onPush: () => { if (pushDose(p.id)) showToast(`${displayName(p)} moved to tomorrow`, () => unpushFrom(p.id)) },
@@ -290,7 +289,7 @@ export default function Home({ goTo }) {
     ...extra,
   })
 
-  const slotRows = slotDue.filter((p) => !grouped.has(p.id))
+  const slotRows = slotDue
   const showRows = !slotComplete || doneOpen
 
   return (
@@ -317,7 +316,7 @@ export default function Home({ goTo }) {
 
         {/* 1 · header: the date, a greeting, the slot */}
         <header data-testid="today-header">
-          <h1 className="t-display" data-testid="today-date">{headerDate(now)}</h1>
+          <h1 className="t-display" data-testid="today-date"><span className="sr-only">Pepito +, today: </span>{headerDate(now)}</h1>
           <div className="mt-2 flex items-center gap-2">
             <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>
               <span className="truncate" data-testid="today-greeting">{greeting}</span>
@@ -385,9 +384,15 @@ export default function Home({ goTo }) {
         {showRows && (carried.length > 0 || slotDue.length > 0) && (
           <div className="card rows overflow-hidden" data-testid="dose-list">
             {carried.map((p, i) => <DoseRow key={`c-${p.id}`} index={i} {...rowProps(p, { fromEarlier: true, canPush: false })} />)}
+            {slotRows.map((p, i) => <DoseRow key={p.id} index={carried.length + i} {...rowProps(p)} beckon={firstRun && i === slotRows.findIndex((x) => !loggedToday.has(x.id))} />)}
+          </div>
+        )}
+        {/* combining is a shortcut offered under the doses, never instead of them */}
+        {showRows && groups.length > 0 && selected.size === 0 && (
+          <div className="card rows overflow-hidden" data-testid="combine-card">
+            <ShotSummary groups={groups} slot={slot} />
             {groups.map((g) => <GroupRow key={g.items.map((x) => x.id).join('+')} group={g} peptides={peptides} titration={titration} onLog={() => openGroup(g)}
               onSkip={() => skipMany(g.items.map((x) => x.id))} />)}
-            {slotRows.map((p, i) => <DoseRow key={p.id} index={carried.length + i} {...rowProps(p)} beckon={firstRun && i === slotRows.findIndex((x) => !loggedToday.has(x.id))} />)}
           </div>
         )}
         {slotDue.length === 0 && carried.length === 0 && !slotComplete && (
@@ -397,7 +402,7 @@ export default function Home({ goTo }) {
           </div>
         )}
         <CoachTip id="log-button" when={slotDue.length > 0}>
-          Swipe a row right to log it, left to skip. Hold a row for more. Undo sits on the toast if you mis-tap.
+          Tap a row to log it, or swipe it right. Swipe left to skip, hold for more. Undo sits on the toast if you mis-tap.
         </CoachTip>
 
         {(plan?.groups || []).filter((g) => g.separate).map((g, i) => (
@@ -413,7 +418,7 @@ export default function Home({ goTo }) {
           onTakeAll={() => logMany([], supp.outstanding.map((x) => x.id))}
           onToggle={(sup) => (sup.amountUnit && !takenIds.has(sup.id) ? setAmountSheet({ kind: 'supplement', id: sup.id }) : toggleSupplementTaken(sup.id))}
           takenAmount={takenAmount}
-          onSkip={(sup) => skipSupplement(sup.id)}
+          onSkip={(sup) => setSkipping({ kind: 'supplement', ids: [sup.id], name: sup.name })}
           onUnskip={(sup) => { const rec = skips.find((k) => k.kind === 'supplement' && k.supplementId === sup.id && k.date === t); if (rec) unskip(rec.id) }}
           onAsNeeded={() => setAmountSheet({ kind: 'asNeeded', slot })} />
 
@@ -522,9 +527,9 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
 
   const actions = done
     ? [
-      { label: 'Undo', icon: Undo2, onSelect: onUndo, testid: 'ctx-undo' },
+      { label: 'Undo', icon: Undo2, onSelect: onUndo, testid: 'unlog-peptide' },
       { label: 'Change time', icon: Clock, onSelect: onTapLogged, testid: 'ctx-time' },
-      { label: 'Change dose', icon: SlidersHorizontal, onSelect: onChangeDose, testid: 'ctx-dose' },
+      { label: 'Change dose', icon: SlidersHorizontal, onSelect: onTapLogged, testid: 'ctx-dose' },
       { label: 'View history', icon: History, onSelect: onHistory, testid: 'ctx-history' },
     ]
     : skipped
@@ -549,7 +554,7 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold leading-tight">{name}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>
-                <SkipForward size={12} /> Skipped today{skipReason ? ` · ${REASON_LABEL[skipReason] || skipReason}` : ''}
+                <SkipForward size={12} /> Skipped today{skipReason ? ` · ${REASON_LABEL[skipReason] || skipReason}` : ''} · nothing taken from stock
               </p>
             </div>
             <button onClick={onUnskip} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black"
@@ -585,12 +590,13 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
                 <span className="text-[15px] font-bold tabular-nums">{formatDose(dose, p.ladder.unit)}</span>
                 {!nasal && <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--text-2)' }}>{formatUnitsLong(units)}</span>}
               </span>
-              <span className="mt-1 flex items-center gap-1 text-[13px] font-medium leading-tight" style={{ color: fromEarlier ? 'var(--warn)' : 'var(--text-3)' }}>
-                <Clock size={12} /> {fromEarlier ? 'from this morning' : p.timing}
-              </span>
-              {pushedFrom && (
+              {pushedFrom ? (
                 <span className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-medium leading-tight" data-testid="pushed-marker" style={{ color: 'var(--text-3)' }}>
                   <CalendarArrowDown size={12} className="shrink-0" /><span className="min-w-0 truncate">{pushedFrom}</span>
+                </span>
+              ) : (
+                <span className="mt-1 flex items-center gap-1 text-[13px] font-medium leading-tight" style={{ color: fromEarlier ? 'var(--warn)' : 'var(--text-3)' }}>
+                  <Clock size={12} /> {fromEarlier ? 'from this morning' : p.timing}
                 </span>
               )}
             </span>
@@ -618,6 +624,37 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
 }
 
 /** A draw-together group as one row: the names, the shot, Log together. */
+/** One line over the grouped rows: how many shots this saves, with the why behind a tap. */
+function ShotSummary({ groups, slot }) {
+  const [why, setWhy] = useState(false)
+  const doses = groups.reduce((n, g) => n + g.items.length, 0)
+  const units = groups.reduce((n, g) => n + g.units, 0)
+  const ml = groups.reduce((n, g) => n + g.ml, 0)
+  return (
+    <div data-testid="shot-plan">
+      <div className="flex items-center gap-3 px-4 py-3" data-testid="codraw-row" data-groups={JSON.stringify(groups.map((g) => g.items.map((x) => x.name)))}>
+        <Layers size={16} className="shrink-0" style={{ color: 'var(--good)' }} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-tight">{groups.length === 1 ? '1 shot' : `${groups.length} shots`} instead of {doses} this {slot}</span>
+          <span className="block text-[13px] font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>{formatUnitsLong(units)} · {round(ml, 2)} mL total</span>
+        </span>
+        <button onClick={() => setWhy((v) => !v)} aria-label="Why these are combined" aria-expanded={why}
+          className="tappable flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>
+          <Info size={15} />
+        </button>
+      </div>
+      <AnimatePresence initial={false}>
+        {why && (
+          <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            data-testid="codraw-note" className="overflow-hidden px-4 pb-3 text-[13px] font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
+            Only pairs the matrix rates safe to mix are combined, capped at {MAX_GROUP_ML} mL a syringe. Still inspect every draw.
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 function GroupRow({ group, peptides, titration, onLog, onSkip }) {
   const names = group.items.map((i) => displayName(peptides.find((p) => p.id === i.id) || { name: i.name }))
   return (
@@ -629,9 +666,8 @@ function GroupRow({ group, peptides, titration, onLog, onSkip }) {
             <span className="text-[15px] font-bold tabular-nums">{formatUnitsLong(group.units)}</span>
             <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--text-2)' }}>{round(group.ml, 2)} mL, one shot</span>
           </span>
-          <span className="mt-1 flex items-center gap-1 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}><Layers size={12} /> Drawn together, safe to mix, up to {MAX_GROUP_ML} mL</span>
         </span>
-        <Press onClick={onLog} data-testid="log-together" className="btn-primary flex h-11 shrink-0 items-center justify-center rounded-[14px] px-3 text-[13px] font-black">Log</Press>
+        <Press onClick={onLog} data-testid="log-together" aria-label={`Log together: ${names.join(' + ')}`} className="btn-primary flex h-11 shrink-0 items-center justify-center rounded-[14px] px-3 text-[13px] font-black">Log together</Press>
       </div>
     </SwipeRow>
   )
@@ -700,6 +736,8 @@ function LoggedSheet({ peptideId, onClose }) {
   const doseLogs = useStore((s) => s.doseLogs)
   const undoRowLog = useStore((s) => s.undoRowLog)
   const setLogTime = useStore((s) => s.setLogTime)
+  const setLogDose = useStore((s) => s.setLogDose)
+  const [dose, setDose] = useState('')
   const t = todayStr()
   const p = peptides.find((x) => x.id === peptideId)
   const log = peptideId ? doseLogs.filter((l) => l.peptideId === peptideId && l.date === t).at(-1) : null
@@ -708,6 +746,8 @@ function LoggedSheet({ peptideId, onClose }) {
     if (!log) return
     const d = new Date(log.loggedAt)
     setTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+    const pep = useStore.getState().peptides.find((x) => x.id === log.peptideId)
+    setDose(String(log.doseValue ?? (pep ? currentRung(pep, useStore.getState().titration[pep.id]).dose : '')))
   }, [log?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = !!(p && log)
   return (
@@ -729,9 +769,12 @@ function LoggedSheet({ peptideId, onClose }) {
               setLogTime(log.id, d.toISOString()); onClose()
             }} className="btn-primary rounded-full px-4 py-2.5 text-[13px] font-black" data-testid="logged-time-save">Save</Press>
           </div>
-          <Press onClick={() => { onClose(); useLogSheet.getState().show(`p:${p.id}`) }} className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-[15px] font-black" style={{ background: 'var(--surface-sunk)' }} data-testid="logged-dose">
-            <SlidersHorizontal size={16} /> Change dose
-          </Press>
+          <div className="flex items-center gap-2">
+            <label className="min-w-0 flex-1 text-[15px] font-semibold" htmlFor="log-dose">Change dose</label>
+            <input id="log-dose" type="number" inputMode="decimal" className="input !w-24" value={dose} onChange={(e) => setDose(e.target.value)} data-testid="logged-dose-input" />
+            <span className="text-[13px] font-medium" style={{ color: 'var(--text-2)' }}>{p.ladder?.unit}</span>
+            <Press disabled={!(Number(dose) > 0)} onClick={() => { if (setLogDose(log.id, dose)) onClose() }} className="btn-primary rounded-full px-4 py-2.5 text-[13px] font-black disabled:opacity-40" data-testid="logged-dose">Save</Press>
+          </div>
         </div>
       )}
     </Modal>
@@ -756,6 +799,7 @@ function Fab({ goTo, hidden }) {
   const press = useLongPress(() => { haptic('press'); useLogSheet.getState().show() })
   // the toast slides in where the + sits, so the + steps up while one shows
   const toastUp = useStore((s) => !!s.toast)
+  const promptUp = useStore((s) => (s.vialPrompts || []).length > 0)
   const pick = (id) => {
     setOpen(false)
     if (id === 'log') useLogSheet.getState().show()
@@ -773,7 +817,7 @@ function Fab({ goTo, hidden }) {
         )}
       </AnimatePresence>
       <motion.div className="fixed right-4 z-[47] flex flex-col items-end gap-2" style={{ bottom: 'calc(var(--nav-h, 92px) + 16px)' }}
-        animate={{ y: toastUp && !open ? -64 : 0 }} transition={level === 'off' ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}>
+        animate={{ y: open ? 0 : promptUp ? -84 : toastUp ? -64 : 0 }} transition={level === 'off' ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}>
         <AnimatePresence>
           {open && FAB_ITEMS.map((it, i) => {
             const Icon = it.icon

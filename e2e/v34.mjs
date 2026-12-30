@@ -19,6 +19,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 let failures = 0
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -57,19 +65,15 @@ const openMenu = async (name) => {
   await toastGone()
   const i = await rowIndex(name)
   if (i < 0) throw new Error(`${name} is not on today's list`)
-  const btn = page.locator('[data-testid="row-overflow"]').nth(i)
-  await btn.scrollIntoViewIfNeeded()
-  await btn.click()
-  await page.waitForTimeout(450)
+  await holdRow(page.locator('[data-testid="log-row"]').nth(i))
 }
 // A closing menu lingers in the DOM through its exit animation with
 // aria-expanded already false, so "a menu exists" is not the same as "a menu is
 // open" — close only what is actually open, then let the animation finish.
 const shutMenus = async () => {
   for (let i = 0; i < 8; i++) {
-    const open = page.locator('[data-testid="row-overflow"][aria-expanded="true"]')
-    if (!(await open.count())) break
-    await open.first().click()
+    if (!(await page.locator('[data-testid="context-menu"]').count())) break
+    await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
   }
   await page.waitForTimeout(350)
@@ -150,7 +154,7 @@ await step('1 · a weekly compound can be pushed too', async () => {
   const i = await page.locator('[data-testid="log-row"]').evaluateAll(
     (els, n) => els.findIndex((e) => (e.getAttribute('aria-label') || '').includes(n)), weekly.split(' ')[0])
   if (i < 0) { console.log(`  (${weekly} is not due today)`); return }
-  await page.locator('[data-testid="row-overflow"]').nth(i).click()
+  await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
   await page.waitForTimeout(450)
   if (!(await page.locator('[data-testid="push-peptide"]').count())) {
     throw new Error(`${weekly} is weekly and offers no push`)
@@ -266,7 +270,10 @@ await step('1b · a logged dose can be un-ticked from the row', async () => {
   if (mid.doseLogs.length !== before.doseLogs.length + 1) throw new Error('nothing was logged to undo')
   const tick = page.locator('[data-testid="unlog-row"]').first()
   if (!(await tick.count())) throw new Error('the tick is not a control')
+  // tapping a logged row offers Undo, Change time and Change dose
   await tick.click()
+  await page.waitForTimeout(600)
+  await page.click('[data-testid="logged-undo"]')
   await page.waitForTimeout(900)
   const after = await state()
   if (after.doseLogs.length !== before.doseLogs.length) throw new Error('the tick did not take the log back')
@@ -283,7 +290,7 @@ await step('1b · and from the overflow menu, which offers Undo instead of Skip'
   const i = await page.locator('[data-testid="log-row"]').evaluateAll(
     (els) => els.findIndex((e) => e.dataset.done === 'true'))
   if (i < 0) throw new Error('no logged row to open')
-  await page.locator('[data-testid="row-overflow"]').nth(i).click()
+  await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
   await page.waitForTimeout(500)
   if (!(await page.locator('[data-testid="unlog-peptide"]').count())) throw new Error('no Undo log in the menu')
   if (await page.locator('[data-testid="skip-peptide"]').count()) {

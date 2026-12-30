@@ -19,6 +19,14 @@ const page = await ctx.newPage()
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -174,12 +182,11 @@ await step('manually selecting a CAUTION pair is refused, not gated', async () =
     const i = await page.locator('[data-testid="log-row"]').evaluateAll(
       (els, n) => els.findIndex((e) => (e.getAttribute('aria-label') || '').includes(n)), name)
     if (i < 0) throw new Error(`${name} is not on today's list`)
-    await page.locator('[data-testid="row-overflow"]').nth(i).click()
+    await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
     await page.waitForTimeout(400)
     await page.locator('[data-testid="row-codraw"]').click()
     await page.waitForTimeout(350)
-    const open = page.locator('[data-testid="row-overflow"][aria-expanded="true"]')
-    if (await open.count()) { await open.first().click(); await page.waitForTimeout(300) }
+    if (await page.locator('[data-testid=\"context-menu\"]').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(300) }
   }
   await pick('Selank')
   await pick('SS-31')
@@ -304,12 +311,12 @@ await step('it is excluded from injection co-draws and the combine plan', async 
   const si = await page.locator('[data-testid="log-row"]').evaluateAll(
     (els) => els.findIndex((e) => /Semax/.test(e.getAttribute('aria-label') || '')))
   if (si < 0) throw new Error('Semax is not on the list')
-  await page.locator('[data-testid="row-overflow"]').nth(si).click()
+  await holdRow(page.locator('[data-testid=\"log-row\"]').nth(si))
   await page.waitForTimeout(450)
   if (await page.locator('[data-testid="row-codraw"]').count()) {
     throw new Error('a nasal peptide is offered for a co-draw')
   }
-  await page.locator('[data-testid="row-overflow"]').nth(si).click()
+  await page.keyboard.press('Escape')
   await page.waitForTimeout(350)
   await waitText(/shots? instead of|nothing safely combinable/, 25000)
   const planText = await plan().textContent()

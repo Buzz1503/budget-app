@@ -193,7 +193,8 @@ await step('a peptide with two batches shows each as its own row, and the summar
   await page.waitForTimeout(900)
   await stock()
   const group = groupFor('Retatrutide')
-  const summaryOccurrences = (await group.textContent()).match(/Order by/g) || []
+  // the card carries one status word; the dates live in Details (the elite pass)
+  const summaryOccurrences = (await group.locator('[data-testid="stock-status"]').allTextContents())
   if (summaryOccurrences.length !== 1) {
     throw new Error(`expected the run-out summary exactly once, saw it ${summaryOccurrences.length} times`)
   }

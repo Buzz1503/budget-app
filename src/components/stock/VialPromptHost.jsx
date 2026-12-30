@@ -117,7 +117,7 @@ export default function VialPromptHost({ goTo }) {
   // inline, right where the log was: a bar above the tab bar, one tap to answer
   return (
     <AnimatePresence>
-      <motion.div key={pr.id} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+      <motion.div key={pr.id} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0, transition: { duration: 0.12 } }}
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
         className="fixed inset-x-0 z-[44] px-3" style={{ bottom: 'calc(var(--nav-h, 92px) + 10px)' }}
         data-testid="vial-prompt" data-kind={pr.kind}>

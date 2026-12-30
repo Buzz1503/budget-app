@@ -148,7 +148,8 @@ export function StockCard({ row: r, onDetails }) {
   return (
     <>
     <ContextMenu actions={menu} testid="stock-card-wrap">
-      <div className="card p-4" data-testid="stock-group" data-peptide={r.peptideId} data-status={STATUS[stockStatus(r)].word}>
+      <div className="card tappable cursor-pointer p-4" data-testid="stock-group" data-peptide={r.peptideId} data-status={STATUS[stockStatus(r)].word}
+        onClick={(e) => { if (!e.target.closest('button')) onDetails() }}>
         <div className="flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">
             {r.name}{r.vialMg ? <span className="num ml-1.5 text-[13px] font-medium" style={{ color: 'var(--text-2)' }}>{round(r.vialMg, 2)} mg</span> : null}
@@ -203,7 +204,7 @@ export function StockCard({ row: r, onDetails }) {
           <span className="min-w-0 flex-1 text-[13px] font-medium" style={{ color: 'var(--text-2)' }} data-testid="stock-open-line">
             {r.untracked ? 'Not tracked'
               : r.open ? <><RollingNumber value={r.dosesLeft ?? 0} /> {r.dosesLeft === 1 ? 'dose' : 'doses'} left</>
-                : 'No open vial'}
+                : r.out ? 'Out of stock' : 'No open vial'}
             {' · '}<RollingNumber value={strip.total} testid="sealed-count" /> sealed
             {r.needsMixing ? ' · not mixed yet' : ''}
             {r.expiry?.showUseBy && !expired ? <> · <span style={{ color: 'var(--warn)' }} data-testid="stock-use-by">{r.expiry.useBy}</span></> : null}
@@ -251,7 +252,8 @@ export function BlendCard({ row: r, onDetails }) {
   const fill = r.open && r.vialMg ? r.openRemainingMg / r.vialMg : 0
   const level = useMotionLevel()
   return (
-    <div className="card p-4" data-testid="stock-group" data-peptide={r.peptideId} data-blend="true" data-status={STATUS[stockStatus(r)].word}>
+    <div className="card tappable cursor-pointer p-4" data-testid="stock-group" data-peptide={r.peptideId} data-blend="true" data-status={STATUS[stockStatus(r)].word}
+      onClick={(e) => { if (!e.target.closest('button')) onDetails() }}>
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">{r.name}<span className="ml-1.5 text-[13px] font-medium" style={{ color: 'var(--text-2)' }}>my blend</span></p>
         <StatusWord row={r} />

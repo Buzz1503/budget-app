@@ -77,6 +77,16 @@ describe('undo restores the exact previous state', () => {
     undo()
     expect(data()).toEqual(logged)
   })
+  it('change the dose on a logged row (the log, not the protocol)', () => {
+    useStore.getState().logDose('reta')
+    const logged = data()
+    const id = useStore.getState().doseLogs[0].id
+    expect(useStore.getState().setLogDose(id, 1.5)).toBe(true)
+    expect(useStore.getState().doseLogs[0].doseValue).toBe(1.5)
+    expect(useStore.getState().peptides.find((p) => p.id === 'reta').ladder.floor).toBe(2)
+    undo()
+    expect(data()).toEqual(logged)
+  })
   it('change dose (Make this my new dose while logging)', () => {
     const before = data()
     useStore.getState().logAnything('reta', { doseValue: 3, doseChoice: 'new' })

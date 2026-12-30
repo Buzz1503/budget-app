@@ -19,6 +19,20 @@ const page = await ctx.newPage()
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
+// supplements sit in one collapsed row on Today (the elite pass): open it first
+const openSupps = async () => {
+  const t = page.locator('[data-testid="supplements-toggle"][aria-expanded="false"]')
+  if (await t.count()) { await t.first().click(); await page.waitForTimeout(500) }
+}
+
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -37,14 +51,12 @@ const main = () => page.locator('main').textContent()
 const rowIndex = (name) => page.locator('[data-testid="log-row"]').evaluateAll(
   (els, n) => els.findIndex((e) => (e.getAttribute('aria-label') || '').includes(n)), name)
 const openRowMenu = async (i) => {
-  await page.locator('[data-testid="row-overflow"]').nth(i).click()
-  await page.waitForTimeout(450)
+  await holdRow(page.locator('[data-testid="log-row"]').nth(i))
 }
 const shutMenus = async () => {
   for (let i = 0; i < 8; i++) {
-    const open = page.locator('[data-testid="row-overflow"][aria-expanded="true"]')
-    if (!(await open.count())) break
-    await open.first().click()
+    if (!(await page.locator('[data-testid="context-menu"]').count())) break
+    await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
   }
   await page.waitForTimeout(300)
@@ -75,7 +87,7 @@ await step('every outstanding dose can be skipped from its row', async () => {
   await page.waitForTimeout(700)
   const rows = await page.locator('[data-testid="log-row"]:not([data-done])').count()
   if (!rows) throw new Error('nothing outstanding on Home to skip')
-  const overflows = await page.locator('[data-testid="row-overflow"]').count()
+  const overflows = await page.locator('[data-testid="dose-row-wrap"]').count()
   if (overflows < rows) throw new Error(`${rows} outstanding doses but only ${overflows} menus`)
   // and the menu on one of them actually holds Skip
   await openRowMenu(0)
@@ -166,10 +178,10 @@ await step('supplements can be skipped too', async () => {
 
   await nav('Today')
   await page.waitForTimeout(700)
-  if ((await page.locator('[data-testid="take-row"]').count()) === 0) {
+  if ((await (await openSupps(), page.locator('[data-testid="take-row"]')).count()) === 0) {
     await page.click('button:has-text("AM")'); await page.waitForTimeout(600)
   }
-  const skip = page.locator('[data-testid="skip-supplement"]').first()
+  const skip = (await openSupps(), page.locator('[data-testid="skip-supplement"]')).first()
   if (!(await skip.count())) throw new Error('no Skip action on a supplement')
   await skip.click()
   await page.waitForTimeout(600)
@@ -179,7 +191,7 @@ await step('supplements can be skipped too', async () => {
   const k = st.skips.find((x) => x.kind === 'supplement')
   if (!k) throw new Error('the supplement skip was not recorded')
   if (st.supplementLogs.length) throw new Error('a taken-log was written for a skipped supplement')
-  const row = await page.locator('[data-testid="take-row"]').first().textContent()
+  const row = await (await openSupps(), page.locator('[data-testid="take-row"]')).first().textContent()
   if (!/Skipped today/.test(row)) throw new Error('the row does not read as skipped')
 })
 

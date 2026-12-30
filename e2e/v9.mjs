@@ -13,6 +13,14 @@ const page = await ctx.newPage()
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
+// the row menu is a long press now (the elite pass); Escape closes it
+const holdRow = async (loc) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox()
+  await page.mouse.move(b.x + 40, b.y + 20); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up()
+  await page.waitForTimeout(450)
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -56,12 +64,11 @@ await step('the whole "Log together" bar clears the bottom nav at 390px', async 
     let picked = 0
     const rows = await page.locator('[data-testid="log-row"]').count()
     for (let i = 0; i < rows && picked < 2; i++) {
-      await page.locator('[data-testid="row-overflow"]').nth(i).click()
+      await holdRow(page.locator('[data-testid=\"log-row\"]').nth(i))
       await page.waitForTimeout(400)
       const codraw = page.locator('[data-testid="row-codraw"]')
       if (await codraw.count()) { await codraw.click(); picked += 1; await page.waitForTimeout(400) }
-      const open = page.locator('[data-testid="row-overflow"][aria-expanded="true"]')
-      if (await open.count()) { await open.first().click(); await page.waitForTimeout(300) }
+      if (await page.locator('[data-testid=\"context-menu\"]').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(300) }
     }
     return picked
   }

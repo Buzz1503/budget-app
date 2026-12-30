@@ -15,6 +15,12 @@ const page = await ctx.newPage()
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
+// supplements sit in one collapsed row on Today (the elite pass): open it first
+const openSupps = async () => {
+  const t = page.locator('[data-testid="supplements-toggle"][aria-expanded="false"]')
+  if (await t.count()) { await t.first().click(); await page.waitForTimeout(500) }
+}
+
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
   catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
@@ -309,7 +315,7 @@ await step('Home shows a separate oral "Take" group', async () => {
   if (!(await page.locator('[data-testid="take-group"]').count())) {
     throw new Error('no Take group on Home in either slot')
   }
-  if ((await page.locator('[data-testid="take-row"]').count()) === 0) {
+  if ((await (await openSupps(), page.locator('[data-testid="take-row"]')).count()) === 0) {
     throw new Error('the Take group has no rows')
   }
 })
@@ -317,9 +323,9 @@ await step('Home shows a separate oral "Take" group', async () => {
 await step('a Take row carries no injection concepts', async () => {
   await nav('Today')
   await page.waitForTimeout(600)
-  let rows = page.locator('[data-testid="take-row"]')
+  let rows = (await openSupps(), page.locator('[data-testid="take-row"]'))
   if ((await rows.count()) === 0) { await page.click('button:has-text("PM")'); await page.waitForTimeout(600) }
-  const t = await page.locator('[data-testid="take-row"]').first().textContent()
+  const t = await (await openSupps(), page.locator('[data-testid="take-row"]')).first().textContent()
   for (const word of ['units', 'Site', 'site', 'co-draw', 'Co-draw']) {
     if (t.includes(word)) throw new Error(`the Take row mentions "${word}"`)
   }
@@ -328,12 +334,12 @@ await step('a Take row carries no injection concepts', async () => {
 await step('one tap logs it taken, and a second tap undoes it', async () => {
   await nav('Today')
   await page.waitForTimeout(600)
-  if ((await page.locator('[data-testid="take-row"]').count()) === 0) {
+  if ((await (await openSupps(), page.locator('[data-testid="take-row"]')).count()) === 0) {
     await page.click('button:has-text("PM")'); await page.waitForTimeout(600)
   }
   // v20 split the row into its own buttons so Skip could sit beside Taken —
   // the row itself is no longer the tap target.
-  const row = page.locator('[data-testid="take-row"]').first()
+  const row = (await openSupps(), page.locator('[data-testid="take-row"]')).first()
   const taken = () => row.locator('button[aria-label^="Taken:"], button[aria-label^="Undo:"]').first()
   await taken().click()
   await page.waitForTimeout(1000)
@@ -356,7 +362,7 @@ await step('supplements are counted on Home, not just the injections', async () 
   const group = page.locator('[data-testid="take-group"]')
   if (!(await group.count())) throw new Error('the oral group is missing from Home')
   const txt = await group.textContent()
-  const m = txt.match(/Take · (\d+)\/(\d+)/)
+  const m = txt.match(/(?:Take|Supplements) · (\d+)\/(\d+)/)
   if (!m) throw new Error(`no count on the oral group: ${txt.replace(/\s+/g, ' ').slice(0, 120)}`)
   if (parseInt(m[2], 10) <= 0) throw new Error('the oral total is zero with a full shelf')
   console.log(`  Take · ${m[1]}/${m[2]}`)
