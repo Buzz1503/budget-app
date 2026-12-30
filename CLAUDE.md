@@ -15,32 +15,34 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 - Design: dark only, Inter, tabular numbers, spacing 4/8/12/16/20/24/32/40/56, radii 10/14/20/pill, colour only where it carries
   meaning, no coloured icon tiles. Easy to read: `components/ui/Glance.jsx` + `src/lib/glance.ts` (AnswerLine, StatRow, DeltaChip by
   `betterOf`, StatusDot, InfoButton, ProgressRow), three text levels; every chart passes `src/body/chartGlance.ts`.
-- Tabs: Home, Body (Composition, Measurements, Effects, Recovery), Sleep (native only), Sauna, More (Calendar, Reactions, Bloods, Stock first).
-  Home is exactly: readiness card (native), today's log, sauna row. Screens other than Home are lazy, each in an `ErrorBoundary`.
+- Tabs (`src/lib/nav.js`: one home each, 2 taps max, routes via `openDestination`): Today (readiness and last night card, log, sauna row),
+  Sleep (Last night, Heart, Trends), Body (Composition, Measurements, Photos), Insights (Compounds, Sleep Lab, Sauna), More. Lazy screens.
 - Removed earlier, data kept: Symptoms "how I feel", daily check-in, Supplies (gear), Body › Training; Sleep sounds, Watch movement
   recording and Watch Start sleep (`nightExtras.sounds/restless`, `soundsLog`, `sleepModeLog` stay; `src/sleep/removed.test.js` guards).
 ## Health (native only)
 - `HEALTH_BUILD` (`src/health/ui.js`) is false on the web. Reads Apple Health; the one write is water with a sauna rating (`writeWater`).
   `@capgo/capacitor-health` plus the Swift plugin `plugins/pepito-health`. Screens lazy in `src/components/health`.
 - Data: `bridge.ts` → `dayLogic.ts` (nights, days, workouts) → `sync.ts` (full history once, then from last sync −3 days) → Dexie
-  `pepito-health` (`cache.ts`, not in the backup). Bump `NIGHTS_SCHEMA` (now 6) to re-read the year. Engines `src/health/engine/*`,
+  `pepito-health` (`cache.ts`, not in the backup). Bump `NIGHTS_SCHEMA` (now 7) to re-read 2 years. Engines `src/health/engine/*`,
   constants in `config.ts`, wired by `model.ts`; `compoundEffects.ts` feeds Body › Effects.
 - Body values: always `getLatestMeasurement` / `dailySeries` (`src/body/bodySeries.ts`); "since" deltas via `getStartValue`
   (`startPoint.ts`). Source families (`sources.ts`): Scale, Evolt, DEXA, one line per source, never mixed. Scan fields `scanFields.ts`.
 - Charts: `TrendChart.jsx`, maths `src/body/chartPoints.ts`, `BodyChart.jsx`, lanes `Lanes.jsx`; `--series-*` colours only; ranges
   fit the data (14 days min), under 3 points is a list; suspect scale weights are left out until kept (`readingReviews`).
   Imports (`src/body/import`, IO `src/lib/importFiles.js`): Evolt PDFs, Withings zip/CSV/Medical Report, scan JSON; only add.
+- Heart (`src/health/heart.ts`, `useHeart.js`, `HeartView.jsx`; Body › Recovery › Heart, Home RHR): 5-min night HR, periods by dose,
+  95% CI status vs `heartSettings.reference` (null = 8 weeks before Retatrutide), `switches`; never word doses as equivalent (test scans).
 ## Sleep (Apple Health only)
 - One source per night (`buildNights`, by source name, never blended); `healthSettings.sleepSource` (null = any Apple Watch) from
   More › Health › Sleep source (`src/sleep/sources.ts`). A missed night uses the next source, `fallback: true` ("Other source"), out of
   baselines and the Sleep Lab. Stages are summed from one resolved timeline (`buildSegments`; `check` keeps the old totals).
 - Restless (`src/sleep/restless.ts`): wake-ups 2 min+ (`wakeEvents`, shared with What happened), awake minutes, fragmentation, HR
   spikes (10 bpm over the night's median for 2 min+, time over the line estimated between readings, `spikeRule`).
-- Tab (`SleepTab.jsx`, `SleepMain.jsx`, `src/sleep/tabView.ts`): verdict, vs your normal (middle 80% of the 28 nights before), stages
-  bar, what shaped it (features + Sleep Lab line from 7/7 nights), 14 nights, debt, tonight, lab teaser, Trends (7/30/90). The detail
-  view holds the night card (`NightCard.jsx`, `nightView.ts`, `nightGestures.ts`), What happened, Check the numbers, vitals.
-- Sleep Lab (`src/sleep/analysis`, Web Worker `src/lib/compute`): association never cause, n shown. Apnea (`apnea.ts`, "Screen, not a
-  diagnosis"), nightmares (`nightmares.ts`). Logging `logging.ts`, prompts `prompts.ts`, setup `setup.ts`, Screen Time late use.
+- Last night (`SleepTab.jsx`, `SleepMain.jsx`, `tabView.ts`): verdict, Wake-ups card (`wakeDetail.ts`, `WakeCard.jsx`; why-I-woke
+  `wakeReasons`, asked once on Today), vs your normal, stages, what shaped it, 14 nights, debt, tonight. Detail: night card, vitals.
+- Sleep Lab (`src/sleep/analysis`, worker `src/lib/compute`; Insights): good vs bad nights (`goodBad.ts`, BH at 10%), automatic context
+  (`autoContext.ts`, Open-Meteo `src/lib/weather.js` position and dates only), outliers (`outliers.ts`; `excludedNights` marks nights
+  `excluded`, out of every analysis, never deleted). Apnea "Screen, not a diagnosis", nightmares. Association never cause, n shown.
 ## Sauna
 - `saunaSessions`, `saunaSettings`, `saunaTimer` (backed up); `src/sauna` (`sauna.ts`, `saunaEffects.ts`, `analytics.ts` + `ANALYTICS`,
   `insights.ts`). Session on day D = night D, morning D+1; no statistic uses a day before the first session. Health via

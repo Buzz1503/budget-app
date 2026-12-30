@@ -41,10 +41,10 @@ const dayNum = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000)
 const fmt = (v, dp) => Number(v).toFixed(dp)
 
 /** Since start · 30D · 90D · 6M · 1Y · 2Y · All, the same chips on every chart. "Since start" only where a chart has a starting point. */
-export function RangeChips({ value, onChange, withStart = false }) {
+export function RangeChips({ value, onChange, withStart = false, only = null }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Time range">
-      {RANGES.filter((r) => r.key !== 'Start' || withStart).map((r) => {
+      {RANGES.filter((r) => (r.key !== 'Start' || withStart) && (!only || only.includes(r.key))).map((r) => {
         const on = value === r.key
         return (
           <button key={r.key} data-testid={`range-${r.key}`} data-on={on ? 'true' : 'false'} aria-pressed={on}
@@ -201,6 +201,10 @@ export default function TrendChart(props) {
     suspects = [], onReview = null, full = false, initialRange = null, onClose = null,
     // `better` turns the better way round for this chart; `second` { label, series } is a dashed second line
     better: betterProp = null, second = null, question = null, answer: answerProp = null, answerTone: answerToneProp = null,
+    // `periods` [{ from, to, label, tone }] shade the plot behind the line; `defaultLanes` until lanes are chosen
+    periods = null, defaultLanes = null,
+    // `ranges` limits the chips to these keys; `sinceDate` gives "Since start" a first day without drawing a Start line
+    ranges = null, sinceDate = null,
   } = props
   // how a value reads: a number by default, or e.g. a clock time for bedtime
   const show = format || ((v) => fmt(v, dp))
@@ -221,9 +225,11 @@ export default function TrendChart(props) {
   const haptics = useStore((s) => s.settings?.haptics)
   const setChartOverlay = useStore((s) => s.setChartOverlay)
   const t = todayStr()
-  const chosen = rangeKey ?? defaultRangeFor(series || [], t, defaultRange)
+  const opened = rangeKey ?? defaultRangeFor(series || [], t, defaultRange)
+  // a chart with its own chips opens on one of them ("Since start" stands in for All)
+  const chosen = ranges && !ranges.includes(opened) ? (ranges.includes('Start') ? 'Start' : ranges[0]) : opened
   // "Since start" needs a starting point on this chart; without one it is the 90 day view
-  const range = chosen === 'Start' && !startLine ? '90D' : chosen
+  const range = chosen === 'Start' && !startLine && !sinceDate ? '90D' : chosen
   // full screen fills the window: chart units are points there, so labels keep their size and the plot takes the room
   const boxRef = useRef(null)
   const [box, setBox] = useState(null)
@@ -246,7 +252,7 @@ export default function TrendChart(props) {
   const setOv = (patch) => setChartOverlay?.(chartType, patch)
   const markerNames = useMemo(() => [...new Set(tests.flatMap((x) => Object.keys(x.values || {})))].sort(), [tests])
 
-  const bounds = fixed || rangeBounds(range, t, series || [], startLine?.date)
+  const bounds = fixed || rangeBounds(range, t, series || [], startLine?.date ?? sinceDate)
   const { from, to } = full && zoom ? zoom : bounds
   const bucket = fixed || (full && zoom) ? bucketForSpan(from, to) : bucketFor(range, from, to)
   const points = useMemo(() => mergeScans(bucketPoints(series || [], bucket, from, to)), [series, bucket, from, to])
@@ -271,7 +277,7 @@ export default function TrendChart(props) {
   const avg = points.filter((p) => !p.scan)
   const plotBottom = PAD.t + plotH
   const groups = ov.pins ? groupEvents(events.filter((e) => e.date >= from && e.date <= to)) : []
-  const { compounds: laneCompounds, chosen: laneIds, lanes, toggle: toggleLane } = useLanes(chartType, from, to)
+  const { compounds: laneCompounds, chosen: laneIds, lanes, toggle: toggleLane, hasHeart } = useLanes(chartType, from, to, defaultLanes)
   const blood = ov.bloods.length ? bloodPoints(tests, ov.bloods, from, to) : []
   // pins sit in one row under the dates, then the compound lanes
   const pinTop = plotBottom + PAD.b
@@ -478,7 +484,7 @@ export default function TrendChart(props) {
         )}
       </div>
       {controls && <div className="mt-2">{controls}</div>}
-      {!fixed && <div className="mt-2"><RangeChips value={range} withStart={!!startLine} onChange={(k) => { setRangeKey(k); setSelected(null); setZoom(null) }} /></div>}
+      {!fixed && <div className="mt-2"><RangeChips value={range} withStart={!!startLine || !!sinceDate} only={ranges} onChange={(k) => { setRangeKey(k); setSelected(null); setZoom(null) }} /></div>}
       {full && (
         <div className="mt-2 flex items-center gap-1.5" data-testid="chart-zoom">
           <button onClick={() => zoomBy(0.5)} aria-label="Zoom in" data-testid="zoom-in" className="rounded-full p-2" style={{ background: 'var(--surface-sunk)' }}><ZoomIn size={15} /></button>
@@ -495,7 +501,7 @@ export default function TrendChart(props) {
             <Chip on={ov.pins} onClick={() => setOv({ pins: !ov.pins })} testid="ov-pins">Pins</Chip>
             {wobble != null && <Chip on={ov.wobble} onClick={() => setOv({ wobble: !ov.wobble })} testid="ov-wobble">Normal wobble band</Chip>}
           </div>
-          <LaneMenu compounds={laneCompounds} chosen={laneIds} toggle={toggleLane} />
+          <LaneMenu compounds={laneCompounds} chosen={laneIds} toggle={toggleLane} hasHeart={hasHeart} />
           {markerNames.length > 0 && (
             <>
               <p className="t-caption" style={{ color: 'var(--text-3)' }}>Bloods</p>
@@ -521,6 +527,16 @@ export default function TrendChart(props) {
           style={{ touchAction: full ? 'none' : 'pan-y' }} data-testid="chart-svg" data-plot-h={plotH}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={tapPlot}>
           <Axes axis={axis} yFor={yFor} from={from} to={to} dp={dp} format={format} plotH={plotH} w={Wv} unit={axisUnit(unit, metric)} better={betterProp ? (betterProp === 'up' ? '↑ better' : '↓ better') : betterHint(metric)} />
+          {(periods || []).filter((p) => p.to >= from && p.from <= to).map((p, i) => {
+            const x0 = Math.max(PAD.l, xFor(p.from < from ? from : p.from))
+            const x1 = Math.min(Wv - PAD.r, xFor(p.to > to ? to : p.to))
+            return (
+              <g key={`pb${i}`} data-testid="chart-period">
+                <rect x={x0} y={PAD.t} width={Math.max(1, x1 - x0)} height={plotH} fill={p.tone === 1 ? 'var(--series-muscle)' : 'var(--text)'} opacity={p.tone === -1 ? 0 : i % 2 ? 0.07 : 0.035} />
+                {x1 - x0 > 26 && p.label && <text x={x0 + 3} y={PAD.t + 11} fontSize="10.5" fontWeight="700" fill="var(--text-3)">{p.label}</text>}
+              </g>
+            )
+          })}
           {secondPts.length > 0 && (
             <g data-testid="chart-second">
               {secondPts.length > 1 && <polyline points={secondPts.map((p) => `${xFor(p.date).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ')} fill="none" stroke="var(--text-3)" strokeWidth="1.5" strokeDasharray="4 4" />}
