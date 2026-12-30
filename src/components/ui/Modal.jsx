@@ -47,7 +47,7 @@ export default function Modal({ open, onClose, title, children, wide, pinned }) 
             ref={sheetRef}
             data-testid="sheet"
             className={`card relative flex w-full flex-col overflow-hidden ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} rounded-b-none sm:rounded-b-[var(--r-lg)]`}
-            style={{ background: 'var(--surface)', maxHeight: sheetMaxHeight(vp) }}
+            style={{ background: 'var(--surface-solid)', maxHeight: sheetMaxHeight(vp) }}
             initial={{ y: 60, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0 }}

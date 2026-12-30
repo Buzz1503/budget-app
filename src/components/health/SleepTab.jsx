@@ -30,7 +30,9 @@ import SleepSetupCard from './SleepSetup'
 import { useNativeFeed } from '../../native/feed'
 import { OTHER_SOURCE_LABEL } from '../../sleep/sources'
 import { DeltaChip, InfoButton } from '../ui/Glance'
-import { spikeRule } from '../../sleep/restless'
+import { spikeRule, wakeUps } from '../../sleep/restless'
+import WhyWokeRow from './WhyWokeRow'
+import { shouldAskWhy } from '../../sleep/wakeDetail'
 import {
   VsNormal, StagesCard, ShapedCard, Last14, DebtCard, TonightCard, TrendsScreen, MetricScreen, CheckNumbers, RowLink, Back,
   useBedDiff, verdictFor,
@@ -80,6 +82,7 @@ function SleepScreen({ model, goTo }) {
   const [evening, setEvening] = useState(false)
   const lab = useSleepLab()
   const heart = useHeart()
+  const wakeReasons = useStore((s) => s.wakeReasons)
   // the evening prompt's Log button
   const openEvening = useNativeFeed((s) => s.openEvening)
   useEffect(() => {
@@ -97,12 +100,17 @@ function SleepScreen({ model, goTo }) {
     return <div className="card p-4"><p className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>No main sleep recorded yet.</p></div>
   }
   if (view === 'detail') return <NightDetail model={model} lab={lab} night={night} date={date} onBack={back} />
+  const lastWakes = night?.hasStages ? wakeUps(night.segments) : null
   const i = dates.indexOf(date)
   const prev = i > 0 ? dates[i - 1] : null
   const next = i < dates.length - 1 ? dates[i + 1] : null
 
   return (
     <Stagger className="space-y-6" data-testid="sleep-view">
+      {/* "Why did you wake?" moved here from Today in the elite pass: last night's question, at the top of last night */}
+      {date === t && night && !night.fallback && lastWakes && shouldAskWhy(t, lastWakes.count, wakeReasons) && (
+        <StaggerItem><div className="card px-4 pb-4 pt-1" data-testid="sleep-why-woke"><WhyWokeRow date={t} wakeCount={lastWakes.count} /></div></StaggerItem>
+      )}
       <StaggerItem className="space-y-2">
         <Hero model={model} night={night} date={date} t={t} prev={prev} next={next} setDate={setDate} openCalendar={() => setCalendar(true)} bed={bed} heart={heart} lab={lab} />
       </StaggerItem>

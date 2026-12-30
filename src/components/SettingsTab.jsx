@@ -107,6 +107,10 @@ export default function SettingsTab({ goTo }) {
         </Row>
         {/* Full: springs, swipes and every haptic. Calm: fades and the haptics that
             mean something. Off: nothing moves or buzzes. iOS Reduce Motion caps it at Calm. */}
+        <Row label="Your name">
+          <input className="input !w-36" value={settings.userName === undefined ? 'Buzz' : settings.userName} placeholder="For the greeting"
+            onChange={(e) => updateSettings({ userName: e.target.value.slice(0, 24) })} aria-label="Your name, for the greeting on Today" data-testid="user-name" />
+        </Row>
         <Row label="Motion and haptics">
           <div className="sunk flex p-1" style={{ borderRadius: 'var(--r-pill)' }} data-testid="motion-setting">
             {MOTION_LEVELS.map((m) => (

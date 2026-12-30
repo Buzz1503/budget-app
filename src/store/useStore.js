@@ -1859,6 +1859,126 @@ const useStore = create(
         }))
         return get().lastVialChange
       },
+      // ---------- elite pass: Today ----------
+      /**
+       * "Try something new": a compound from the library that is not in the
+       * stack. 'today' adds it stock only and logs this one dose as extra;
+       * 'stack' adds it to the protocol from today at the dose given. The dose
+       * is whatever was typed, nothing is suggested. One Undo puts everything
+       * back exactly as it was.
+       */
+      tryCompound({ refId = null, name, dose, unit = 'mg', mode = 'today' }) {
+        const n = String(name || '').trim()
+        const d = Number(dose)
+        if (!n || !(d > 0)) return null
+        const undo = get()._snapshotUndo(['peptides', 'titration', 'runs', 'doseEvents', 'doseLogs', 'injectionRecords', 'openVials'])
+        const existing = get().peptides.find((p) => p.name.toLowerCase() === n.toLowerCase())
+        const id = existing?.id || get().addPeptide({
+          ...(refId ? { id: refId, libraryId: refId } : {}), name: n, onProtocol: mode === 'stack' ? undefined : false,
+          ladder: { floor: d, step: 0, intervalWeeks: 1, ceiling: d, unit },
+        })
+        if (!id) return null
+        if (mode === 'today') {
+          get().logAnything(id, { doseValue: d, choice: 'once', doseChoice: 'once', source: 'quiet' })
+          get()._feedback('success')
+          get().showToast(`Logged ${n} ${d} ${unit}, just today`, undo)
+        } else {
+          get().showToast(`${n} added to your stack at ${d} ${unit}`, undo)
+        }
+        return id
+      },
+      /** Change the time a dose was logged (the row's Change time). Undo puts the old time back. */
+      setLogTime(logId, iso) {
+        const log = get().doseLogs.find((l) => l.id === logId)
+        if (!log || !iso) return false
+        const undo = get()._snapshotUndo(['doseLogs'])
+        set((st) => ({ doseLogs: st.doseLogs.map((l) => (l.id === logId ? { ...l, loggedAt: new Date(iso).toISOString(), edited: true } : l)) }))
+        const time = new Date(iso).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+        get().showToast(`${log.name || 'Dose'} logged at ${time}`, undo)
+        return true
+      },
+      /**
+       * Undo a logged row after its toast has gone (tap the row, or swipe it
+       * left). The same reversal as the toast, put through the audit trail.
+       */
+      undoRowLog(peptideId, dateStr = null) {
+        const t = dateStr || todayStr()
+        const undo = get()._snapshotUndo(['doseLogs', 'injectionRecords'])
+        const gone = get().unlogToday(peptideId, t)
+        if (!gone) return null
+        const p = get().peptides.find((x) => x.id === peptideId)
+        get()._auditUndo(`Undo ${p?.name || 'dose'} (${t})`)
+        haptic('undo')
+        // and the way back again, in case the undo was the mis-tap
+        get().showToast(`${p?.shortName || p?.name || 'Dose'} back on the list`, undo)
+        return gone
+      },
+
+      // ---------- elite pass: Stock ----------
+      /**
+       * Open a sealed vial: the next sealed vial of this compound (a chosen
+       * batch when given) becomes the open one, with the last reconstitution
+       * for that compound and strength. The vial it replaces is finished, as a
+       * vial change always does. One exact Undo.
+       */
+      openSealedVial(peptideId, { batchId = null } = {}) {
+        const s = get()
+        const p = s.peptides.find((x) => x.id === peptideId)
+        if (!p) return null
+        const sealed = s.vials.filter((v) => v.peptideId === peptideId && (v.qtyOnHand || 0) > 0)
+        if (!sealed.length) return null
+        const undo = get()._snapshotUndo(['vials', 'openVials', 'finishedVials', 'stockAdjustments', 'vialPrompts', 'lastVialChange', 'peptides'])
+        // a chosen batch goes first in the queue
+        if (batchId && sealed.some((v) => v.id === batchId)) {
+          set((st) => ({ vials: [...st.vials.filter((v) => v.id === batchId), ...st.vials.filter((v) => v.id !== batchId)] }))
+        }
+        const res = get().startNewVial(peptideId, { reason: s.openVials?.[peptideId] ? 'empty' : 'new', openNext: true })
+        if (!res) { undo(); return null }
+        // mixed the way the last one was (the compound's reconstitution for this strength), so no recipe sheet
+        if (res.opened && !isMyBlend(p)) { get().markVialMixed(peptideId); set({ lastVialChange: null }) }
+        haptic('vialOpen')
+        const mg = get().openVials?.[peptideId]?.vialMg ?? p.recon?.vialMg
+        get().showToast(`Opened ${p.shortName || p.name}${mg ? ` ${Math.round(mg * 100) / 100} mg` : ''}`, undo)
+        return res
+      },
+      /** Bin the open vial (expired or spoiled) and, when there is a sealed one, open it. One Undo for both. */
+      binAndOpen(peptideId) {
+        const s = get()
+        const p = s.peptides.find((x) => x.id === peptideId)
+        if (!p || !s.openVials?.[peptideId]) return null
+        const undo = get()._snapshotUndo(['vials', 'openVials', 'finishedVials', 'stockAdjustments', 'vialPrompts', 'lastVialChange', 'peptides'])
+        const hasSealed = s.vials.some((v) => v.peptideId === peptideId && (v.qtyOnHand || 0) > 0)
+        const res = get().startNewVial(peptideId, { reason: 'expired', openNext: hasSealed })
+        if (!res) { undo(); return null }
+        if (hasSealed && res.opened && !isMyBlend(p)) { get().markVialMixed(peptideId); set({ lastVialChange: null }) }
+        haptic(hasSealed ? 'vialOpen' : 'press')
+        const nm = p.shortName || p.name
+        get().showToast(hasSealed ? `Binned the old ${nm} vial, opened a new one` : `Binned the ${nm} vial`, undo)
+        return res
+      },
+      /** + and − on a stock card: one sealed vial more or fewer, kept in stock history. */
+      bumpSealed(peptideId, delta, { batchId = null, vialMg = null } = {}) {
+        const s = get()
+        const p = s.peptides.find((x) => x.id === peptideId)
+        if (!p || !delta) return null
+        const undo = get()._snapshotUndo(['vials', 'stockAdjustments'])
+        const mine = s.vials.filter((v) => v.peptideId === peptideId && (vialMg == null || Math.abs((v.vialMg || 0) - vialMg) < 1e-6))
+        let batch = batchId ? mine.find((v) => v.id === batchId) : null
+        if (delta > 0) {
+          batch = batch || [...mine].sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')))[0]
+          if (batch) get().adjustVialQty(batch.id, delta, 'added on the stock card')
+          else get().addVial(peptideId, { vialMg: vialMg ?? p.recon?.vialMg ?? 10, qtyPurchased: delta, qtyOnHand: delta, vendor: '' })
+        } else {
+          batch = batch || mine.filter((v) => (v.qtyOnHand || 0) > 0).sort((a, b) => String(a.addedAt || '').localeCompare(String(b.addedAt || '')))[0]
+          if (!batch) return null
+          get().adjustVialQty(batch.id, delta, 'removed on the stock card')
+        }
+        haptic('press')
+        const total = get().vials.filter((v) => v.peptideId === peptideId).reduce((n, v) => n + (v.qtyOnHand || 0), 0)
+        get().showToast(`${p.shortName || p.name}: ${total} sealed`, undo)
+        return total
+      },
+
       // ---------- stocktake ----------
       /**
        * Apply a stocktake as a count adjustment on sealed vials: matched rows

@@ -41,7 +41,7 @@ export default function Toast() {
           data-testid="toast"
         >
           <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full px-4 py-3"
-            style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-nav)' }}>
+            style={{ background: 'var(--surface-solid)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-nav)' }}>
             <p className="min-w-0 flex-1 truncate text-[13px] font-bold leading-tight">{toast.message}</p>
             {toast.undo && (
               <button onClick={runUndo} data-testid="toast-undo"

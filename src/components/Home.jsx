@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, Suspense } from 'react'
+import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { markInteractive } from '../lib/coldStart'
-import { HEALTH_BUILD, HomeHealthCard } from '../health/ui'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, Syringe, X, ShieldCheck, Layers, Bell, Zap, SkipForward, Undo2, MoreHorizontal, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding, Plus } from 'lucide-react'
+import { HEALTH_BUILD, ReadinessLine, syncHealthNow } from '../health/ui'
+import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion'
+import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, ChevronDown, Syringe, X, ShieldCheck, Layers, Bell, Zap, SkipForward, Undo2, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding, Plus, Search, Sparkles, FlaskConical, Package, Beaker, History, Flame, Pill } from 'lucide-react'
 import useStore, { todayStr } from '../store/useStore'
 import { currentRung, stepUpDue, addDaysStr, prettyDate } from '../lib/schedule'
-import { slotOf, currentSlot } from '../lib/daily'
+import { slotOf } from '../lib/daily'
 import { formatDose, formatUnitsLong, unitsFor, round, isNasal } from '../lib/calc'
 import { displayName } from '../lib/naming'
 import { tenureFor, milestonesFor } from '../lib/tenure'
@@ -17,10 +17,10 @@ import { backupNudge, countEntries } from '../lib/backup'
 import Modal from './ui/Modal'
 import CoachTip from './ui/CoachTip'
 import CoDrawModal from './CoDrawModal'
-import { dueInSlot, takenOn, FORM_LABEL, takeVerb } from '../lib/supplements'
+import { takenOn, FORM_LABEL, takeVerb } from '../lib/supplements'
 import { skippedOn, supplementsSkippedOn, skipFor, SKIP_REASONS, REASON_LABEL } from '../lib/skips'
 import { pushedLabel } from '../lib/pushes'
-import { isDue, canPushOn, offCycleOn, offCycleLine } from '../lib/due'
+import { isDue, canPushOn } from '../lib/due'
 import {
   activePause, pausedDays, reasonWords, scopeWords, pauseEnd, pauseDates,
 } from '../lib/pauses'
@@ -32,12 +32,21 @@ import LogOnBody from './reaction/LogOnBody'
 import SaunaHomeRow from './sauna/SaunaHomeRow'
 import { homeSections } from '../lib/homeLayout'
 import { FormIcon } from './SupplementsTab'
+import AsNeededRow from './sleep/AsNeededRow'
+import { useLogSheet, useNav } from '../lib/nav'
+import AsNeededSheet from './sleep/AsNeededSheet'
+import { restingList } from '../lib/logAnything'
+import { REFERENCE_COMPOUNDS } from '../lib/reference'
+import { haptic } from '../lib/feedback'
+import { greetingFor } from '../lib/interact'
+import { autoSlot, slotAfterSwipe, countdownWords, nextDose, dueLine, supplementsLine, slotDoneAt, protocolStreak, headerDate } from '../lib/today'
+import { AmbientGlow, Burst, ContextMenu, PullToRefresh, Press, RollingNumber, SpringRing, SwipeRow, useLongPress, useMotionLevel } from './ui/Interact'
 
 const spring = { type: 'spring', stiffness: 260, damping: 22 }
-import AsNeededRow from './sleep/AsNeededRow'
-import { useLogSheet } from '../lib/nav'
-import { RestingCard } from './log/RestingSheets'
-import AsNeededSheet from './sleep/AsNeededSheet'
+const CELEBRATED = 'pepito-celebrated'
+const celebratedKey = (date, slot) => `${date}|${slot}`
+const wasCelebrated = (key) => { try { return (JSON.parse(localStorage.getItem(CELEBRATED) || '[]')).includes(key) } catch { return false } }
+const markCelebrated = (key) => { try { const list = JSON.parse(localStorage.getItem(CELEBRATED) || '[]').filter((k) => k >= key.slice(0, 10)); localStorage.setItem(CELEBRATED, JSON.stringify([...list, key].slice(-10))) } catch { /* private mode */ } }
 
 export default function Home({ goTo }) {
   const peptides = useStore((s) => s.peptides)
@@ -45,17 +54,24 @@ export default function Home({ goTo }) {
   const doseLogs = useStore((s) => s.doseLogs)
   const runs = useStore((s) => s.runs)
   const settings = useStore((s) => s.settings)
+  const notificationSettings = useStore((s) => s.notificationSettings)
   const sections = homeSections({ health: HEALTH_BUILD, saunaOnHome: useStore((s) => s.saunaSettings?.showOnHome !== false) })
   const updateSettings = useStore((s) => s.updateSettings)
   const pauses = useStore((s) => s.pauses)
+  const level = useMotionLevel()
 
   const t = todayStr()
-  const [slot, setSlot] = useState(() => currentSlot())
-  // cold start: the first time Home is on screen and can take a tap
+  // the slot picks itself by the time of day; swiping the dose area switches it
+  const [slot, setSlotRaw] = useState(() => autoSlot())
+  const setSlot = (s) => { if (s !== slot) { haptic('tick'); setSlotRaw(s) } }
   useEffect(() => { markInteractive() }, [])
   const [selected, setSelected] = useState(() => new Set()) // co-draw selection
   const [coDraw, setCoDraw] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
+  const [loggedSheet, setLoggedSheet] = useState(null) // the logged row tapped: Undo, Change time, Change dose
+  const [cascade, setCascade] = useState(null) // { ids, at } after Log all
+  const [suppOpen, setSuppOpen] = useState(false)
+  const [doneOpen, setDoneOpen] = useState(false)
 
   const toggleSelect = (id) => setSelected((prev) => {
     const next = new Set(prev)
@@ -63,129 +79,101 @@ export default function Home({ goTo }) {
     return next
   })
 
-  // read before scheduledToday, which is derived from it
   const pushes = useStore((st) => st.pushes)
   const showToast = useStore((st) => st.showToast)
 
-  /**
-   * What is owed today.
-   *
-   * The schedule says when a dose is due; pushes say where the occurrence
-   * actually sits. A dose pushed off today drops out, and one pushed onto today
-   * from an earlier day joins the list carrying a marker saying where it came
-   * from — it is the same dose, just later.
-   */
-  const scheduledToday = useMemo(
-    () => peptides.filter((p) => isDue(p, t, { pushes })),
-    [peptides, pushes, t]
-  )
-  // Compounds resting between cycles: not owed today, and not lost. One muted
-  // line says where they are, only when there is something to say.
-  const offCycle = useMemo(() => offCycleOn(peptides, t), [peptides, t])
+  // what is owed today, pushes applied
+  const scheduledToday = useMemo(() => peptides.filter((p) => isDue(p, t, { pushes })), [peptides, pushes, t])
   const slotDue = useMemo(() => scheduledToday.filter((p) => slotOf(p) === slot), [scheduledToday, slot])
-  const otherSlot = slot === 'AM' ? 'PM' : 'AM'
-  const otherCount = scheduledToday.filter((p) => slotOf(p) === otherSlot).length
 
-  // Oral supplements ride alongside the injections but never mix with them:
-  // no site, no co-draw, no units. They do count towards the day, because a
-  // morning is not finished while half of it is still on the shelf.
   const supplements = useStore((s) => s.supplements)
   const supplementLogs = useStore((s) => s.supplementLogs)
   const toggleSupplementTaken = useStore((s) => s.toggleSupplementTaken)
   const skips = useStore((s) => s.skips)
-  const skipDose = useStore((s) => s.skipDose)
   const skipSupplement = useStore((s) => s.skipSupplement)
   const skipMany = useStore((s) => s.skipMany)
   const unskipToday = useStore((s) => s.unskipToday)
   const unskip = useStore((s) => s.unskip)
-  // what has been deliberately set aside today
   const skippedIds = useMemo(() => skippedOn(skips, t), [skips, t])
   const skippedSupps = useMemo(() => supplementsSkippedOn(skips, t), [skips, t])
-  // the sheet that asks why, shared by both kinds
   const [skipping, setSkipping] = useState(null)
-  // the peptide whose vial just ran out, and which now needs a replacement
   const [sheetId, setSheetId] = useState(null)
   const [dosing, setDosing] = useState(null)
   const [logOnBody, setLogOnBody] = useState(null)
   const [pausing, setPausing] = useState(false)
-  const [amountSheet, setAmountSheet] = useState(null) // { kind: 'asNeeded', slot } | { kind: 'supplement', id }
+  const [amountSheet, setAmountSheet] = useState(null)
   const paused = !!activePause(pauses, t)
   const [heldFor, setHeldFor] = useState(null)
-  const slotSupps = useMemo(() => dueInSlot(supplements, slot), [supplements, slot])
   const takenIds = useMemo(() => takenOn(supplementLogs, t), [supplementLogs, t])
-  // a variable-amount supplement shows what was taken: "0.4 g at 9:10 pm"
+  const supp = useMemo(() => supplementsLine(supplements, slot, { takenIds, skippedIds: skippedSupps }), [supplements, slot, takenIds, skippedSupps])
   const takenAmount = (id) => {
     const l = supplementLogs.find((x) => x.supplementId === id && x.date === t)
     if (!l || l.amount == null) return null
-    const at = l.takenAt ? new Date(l.takenAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).toLowerCase() : ''
-    return `${l.amount} ${l.unit || ''}${at ? ` at ${at}` : ''}`
+    const when = l.takenAt ? new Date(l.takenAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).toLowerCase() : ''
+    return `${l.amount} ${l.unit || ''}${when ? ` at ${when}` : ''}`
   }
-  const suppDone = slotSupps.filter((x) => takenIds.has(x.id)).length
 
-  const loggedToday = useMemo(
-    () => new Set(doseLogs.filter((l) => l.date === t).map((l) => l.peptideId)),
-    [doseLogs, t]
-  )
+  const loggedToday = useMemo(() => new Set(doseLogs.filter((l) => l.date === t).map((l) => l.peptideId)), [doseLogs, t])
 
   const logDose = useStore((st) => st.logDose)
   const logMany = useStore((st) => st.logMany)
-  const unlogToday = useStore((st) => st.unlogToday)
+  const undoRowLog = useStore((st) => st.undoRowLog)
   const pushDose = useStore((st) => st.pushDose)
   const unpushFrom = useStore((st) => st.unpushFrom)
 
-  // Everything in this slot still waiting on a tap — injections and orals
-  // together, because "log all" has to mean all of it.
-  const outstandingPeptides = useMemo(
-    () => slotDue.filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id)),
-    [slotDue, loggedToday, skippedIds]
-  )
-  const outstandingSupps = useMemo(
-    () => slotSupps.filter((x) => !takenIds.has(x.id) && !skippedSupps.has(x.id)),
-    [slotSupps, takenIds, skippedSupps]
-  )
-  const outstanding = outstandingPeptides.length + outstandingSupps.length
-  const logSlot = () => logMany(
-    outstandingPeptides.map((p) => p.id),
-    outstandingSupps.map((x) => x.id),
-  )
+  const outstandingPeptides = useMemo(() => slotDue.filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id)), [slotDue, loggedToday, skippedIds])
 
-  /**
-   * Anything still open from the slot that has already been and gone.
-   *
-   * The app flips itself to PM partway through the day, and whatever the
-   * morning did not get is then one tab away and invisible — which is exactly
-   * when it is most likely to be forgotten.
-   */
+  // anything still open from the morning, carried into the evening's list
   const earlierSlot = slot === 'PM' ? 'AM' : null
-  const earlierDue = useMemo(() => {
+  const carried = useMemo(() => {
     if (!earlierSlot) return []
-    return scheduledToday
-      .filter((p) => slotOf(p) === earlierSlot)
-      .filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id))
+    return scheduledToday.filter((p) => slotOf(p) === earlierSlot && !loggedToday.has(p.id) && !skippedIds.has(p.id))
   }, [earlierSlot, scheduledToday, loggedToday, skippedIds])
-  const earlierSupps = useMemo(() => {
-    if (!earlierSlot) return []
-    return dueInSlot(supplements, earlierSlot)
-      .filter((x) => !takenIds.has(x.id) && !skippedSupps.has(x.id))
-  }, [earlierSlot, supplements, takenIds, skippedSupps])
-  const logEarlier = () => logMany(
-    earlierDue.map((p) => p.id),
-    earlierSupps.map((x) => x.id),
-  )
-  // selection resolved against the live slot list so done/removed/skipped ids drop out
-  const selectedPeptides = slotDue.filter(
-    (p) => selected.has(p.id) && !loggedToday.has(p.id) && !skippedIds.has(p.id)
-  )
-  // A skipped item is settled, not outstanding: it leaves the denominator
-  // entirely rather than sitting in it as a permanent shortfall. Deciding not
-  // to do something is a decision, and the ring should not scold you for it.
-  const slotSkipped = slotDue.filter((p) => skippedIds.has(p.id)).length
-    + slotSupps.filter((x) => skippedSupps.has(x.id)).length
-    + supplements.filter((x) => skippedSupps.has(x.id)).length
-  const slotTotal = Math.max(0, slotDue.length + slotSupps.length - slotSkipped)
+  const carriedSupps = useMemo(() => (earlierSlot ? supplementsLine(supplements, earlierSlot, { takenIds, skippedIds: skippedSupps }).outstanding : []), [earlierSlot, supplements, takenIds, skippedSupps])
+
+  const due = dueLine(outstandingPeptides.length + supp.outstanding.length, carried.length + carriedSupps.length)
+  /** Log all: everything owed now, the morning's leftovers included, one undo for the batch. */
+  const logAll = () => {
+    const ids = [...carried.map((p) => p.id), ...outstandingPeptides.map((p) => p.id)]
+    setCascade({ ids, at: Date.now() })
+    logMany(ids, [...carriedSupps.map((x) => x.id), ...supp.outstanding.map((x) => x.id)])
+  }
+
+  const selectedPeptides = slotDue.filter((p) => selected.has(p.id) && !loggedToday.has(p.id) && !skippedIds.has(p.id))
+  // progress in this slot: skipped items leave the count rather than sitting in it as a shortfall
+  const slotPeptideTotal = slotDue.filter((p) => !skippedIds.has(p.id)).length
+  const slotDone = slotDue.filter((p) => loggedToday.has(p.id)).length + supp.done
+  const slotTotal = slotPeptideTotal + supp.total
+  const slotComplete = slotTotal > 0 && slotDone >= slotTotal && outstandingPeptides.length === 0 && supp.outstanding.length === 0
   const firstRun = doseLogs.length === 0
 
-  // "back up your data" nudge — weekly, or after a batch of new entries
+  // the next dose, live, once nothing is due now
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id) }, [])
+  const next = useMemo(() => nextDose({ peptides, pushes, now, times: notificationSettings, outstandingNow: due ? due.count : 0 }), [peptides, pushes, now, notificationSettings, due])
+
+  // ---- celebration: once per slot per day, under a second ----
+  const streak = useMemo(() => protocolStreak({ peptides, doseLogs, skips, pushes, today: t }), [peptides, doseLogs, skips, pushes, t])
+  const [burst, setBurst] = useState(0)
+  const [bigBurst, setBigBurst] = useState(false)
+  const wasComplete = useRef(slotComplete)
+  useEffect(() => {
+    const key = celebratedKey(t, slot)
+    if (slotComplete && !wasComplete.current && !wasCelebrated(key)) {
+      markCelebrated(key)
+      const big = streak >= 7
+      setBigBurst(big)
+      setBurst(Date.now())
+      haptic('complete')
+      setDoneOpen(false)
+    }
+    wasComplete.current = slotComplete
+  }, [slotComplete, slot, t, streak])
+  // switching slot is not completing it
+  useEffect(() => { wasComplete.current = slotComplete; setDoneOpen(false) }, [slot]) // eslint-disable-line react-hooks/exhaustive-deps
+  const doneAt = slotComplete ? slotDoneAt({ doseLogs, supplementLogs, peptideIds: slotDue.map((p) => p.id), supplementIds: supp.due.map((x) => x.id), date: t }) : null
+
+  // "back up your data" nudge
   const backupMeta = useStore((s) => s.backupMeta)
   const symptomLogs = useStore((s) => s.symptomLogs)
   const measurements = useStore((s) => s.measurements)
@@ -193,354 +181,705 @@ export default function Home({ goTo }) {
   const dismissBackupNudge = useStore((s) => s.dismissBackupNudge)
   const nudge = useMemo(() => {
     if (!backupMeta) return null
-    // stay quiet for a day after an explicit dismiss
     if (backupMeta.nudgeDismissedAt && Date.now() - new Date(backupMeta.nudgeDismissedAt) < 86400000) return null
-    return backupNudge({
-      lastBackupAt: backupMeta.lastBackupAt,
-      lastBackupEntryCount: backupMeta.lastBackupEntryCount,
-      entryCount: countEntries({ doseLogs, symptomLogs, measurements, photos }),
-    })
+    return backupNudge({ lastBackupAt: backupMeta.lastBackupAt, lastBackupEntryCount: backupMeta.lastBackupEntryCount, entryCount: countEntries({ doseLogs, symptomLogs, measurements, photos }) })
   }, [backupMeta, doseLogs, symptomLogs, measurements, photos])
 
-  // ---- chemistry: one source for both the per-card hint and the plan ----
-  // The matrix is a ~1.9 MB lazy chunk, so it's only pulled in once there are
-  // two or more injections in this slot that could conceivably share a syringe.
+  // ---- draw-together groups: one row each ----
   const [matrix, setMatrix] = useState(null)
   const injectable = useMemo(() => slotDue.filter((p) => !isNasal(p)), [slotDue])
   useEffect(() => {
     if (matrix || injectable.length < 2) return
     let alive = true
-    loadMatrix().then((m) => { if (alive) setMatrix(m) }).catch(() => { /* hints stay hidden */ })
+    loadMatrix().then((m) => { if (alive) setMatrix(m) }).catch(() => { /* groups stay off */ })
     return () => { alive = false }
   }, [matrix, injectable.length])
-
-  const verdictOf = useMemo(() => {
-    if (!matrix) return null
-    return (a, b) => matrix.lookup(LIB_TO_COMPOUND[a] || a, LIB_TO_COMPOUND[b] || b)?.verdict || null
-  }, [matrix])
-
-  const unloggedInjectable = useMemo(
-    () => injectable.filter((p) => !loggedToday.has(p.id)), [injectable, loggedToday]
-  )
-
+  const unloggedInjectable = useMemo(() => injectable.filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id)), [injectable, loggedToday, skippedIds])
   const plan = useMemo(() => {
     if (!matrix || unloggedInjectable.length < 2) return null
     const items = unloggedInjectable.map((p) => {
       const units = unitsFor(p, currentRung(p, titration[p.id]).dose)
-      return {
-        id: p.id,
-        // an always-separate compound never gets a compound id, so it can't
-        // even be considered for a group
-        compoundId: p.alwaysSeparate ? null : (LIB_TO_COMPOUND[p.id] || p.id),
-        name: p.name,
-        units,
-        ml: units / 100,
-        separate: !!p.alwaysSeparate,
-        separateReason: p.separateReason,
-      }
+      return { id: p.id, compoundId: p.alwaysSeparate ? null : (LIB_TO_COMPOUND[p.id] || p.id), name: p.name, units, ml: units / 100, separate: !!p.alwaysSeparate, separateReason: p.separateReason }
     })
     return planShots(items, (a, b) => matrix.lookup(a, b)?.verdict || null)
   }, [matrix, unloggedInjectable, titration])
-
-  const acceptGroup = (group) => {
-    setSelected(new Set(group.items.map((i) => i.id)))
-    setCoDraw(true)
-  }
+  const groups = useMemo(() => (plan?.groups || []).filter((g) => g.items.length > 1), [plan])
+  const grouped = useMemo(() => new Set(groups.flatMap((g) => g.items.map((i) => i.id))), [groups])
+  const openGroup = (group) => { setSelected(new Set(group.items.map((i) => i.id))); setCoDraw(true) }
 
   const stockRows = useStockRows()
   const alerts = useMemo(() => stockAlertsFor(stockRows), [stockRows])
+  // the alerts line: order-now and expired, one line, only when there is one
+  const alertBits = useMemo(() => {
+    const out = []
+    for (const r of stockRows) {
+      if (!r.setUp || r.untracked) continue
+      if (r.expiry?.expired) out.push({ id: r.peptideId, text: `${r.name} vial expired`, tone: 'var(--danger)' })
+      else if (r.out) out.push({ id: r.peptideId, text: `${r.name}: order now`, tone: 'var(--warn)' })
+      else if (r.orderBy && r.orderBy <= t) out.push({ id: r.peptideId, text: `${r.name}: order now`, tone: 'var(--warn)' })
+    }
+    return out
+  }, [stockRows, t])
+  const openStockAt = (pid) => { useNav.setState({ stockFocus: pid }); goTo('supplies') }
 
-  /**
-   * The titration question, moved off the card list.
-   *
-   * It is a decision about a dose rather than a dose to take, and asking it in
-   * the middle of a list of things to do is how it got ignored for weeks.
-   */
   const stepUps = useMemo(() => scheduledToday
     .filter((p) => stepUpDue(p, titration[p.id], t))
-    .map((p) => {
-      const { dose } = currentRung(p, titration[p.id])
-      return {
-        id: p.id,
-        name: displayName(p),
-        weeks: p.ladder?.intervalWeeks || 1,
-        doseText: formatDose(dose, p.ladder?.unit),
-      }
-    }), [scheduledToday, titration, t])
-
-  /**
-   * Markers reached today.
-   *
-   * Four weeks, eight, twelve, six months, a year — the kind of thing people
-   * notice about a compound long after the app has stopped having anything new
-   * to say about it. Off the cards and into the bell, once, on the day.
-   */
+    .map((p) => ({ id: p.id, name: displayName(p), weeks: p.ladder?.intervalWeeks || 1, doseText: formatDose(currentRung(p, titration[p.id]).dose, p.ladder?.unit) })), [scheduledToday, titration, t])
   const milestones = useMemo(() => peptides.map((p) => {
     const ten = tenureFor(p, { runs, pauses, todayStr: t })
     const hit = ten?.running ? milestonesFor(ten.currentDays).today : null
     return hit ? { id: p.id, text: `${displayName(p)}, ${hit.label} on it today.` } : null
   }).filter(Boolean), [peptides, runs, t, pauses])
-
-  // Everything still owed today across both slots, so the bell can clear it.
   const overdueToday = useMemo(() => [
-    ...scheduledToday
-      .filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id))
-      .map((p) => ({ kind: 'peptide', id: p.id, name: displayName(p) })),
-    ...supplements
-      .filter((x) => !takenIds.has(x.id) && !skippedSupps.has(x.id))
-      .map((x) => ({ kind: 'supplement', id: x.id, name: x.name })),
+    ...scheduledToday.filter((p) => !loggedToday.has(p.id) && !skippedIds.has(p.id)).map((p) => ({ kind: 'peptide', id: p.id, name: displayName(p) })),
+    ...supplements.filter((x) => !takenIds.has(x.id) && !skippedSupps.has(x.id)).map((x) => ({ kind: 'supplement', id: x.id, name: x.name })),
   ], [scheduledToday, loggedToday, skippedIds, supplements, takenIds, skippedSupps])
-  const logOverdue = () => logMany(
-    overdueToday.filter((x) => x.kind === 'peptide').map((x) => x.id),
-    overdueToday.filter((x) => x.kind === 'supplement').map((x) => x.id),
-  )
+  const logOverdue = () => logMany(overdueToday.filter((x) => x.kind === 'peptide').map((x) => x.id), overdueToday.filter((x) => x.kind === 'supplement').map((x) => x.id))
 
-  const now = new Date()
+  // the large title collapses into a compact bar as the page scrolls
+  const { scrollY } = useScroll()
+  const [compact, setCompact] = useState(false)
+  useMotionValueEvent(scrollY, 'change', (y) => setCompact(y > 96))
+
+  // a sideways swipe on the progress area switches slot
+  const swipeStart = useRef(null)
+  const slotSwipe = {
+    onPointerDown: (e) => { swipeStart.current = { x: e.clientX, y: e.clientY } },
+    onPointerUp: (e) => {
+      if (!swipeStart.current) return
+      const dx = e.clientX - swipeStart.current.x
+      const dy = e.clientY - swipeStart.current.y
+      swipeStart.current = null
+      if (Math.abs(dx) > Math.abs(dy) * 1.5) setSlot(slotAfterSwipe(slot, dx))
+    },
+  }
+
+  const refresh = async () => {
+    haptic('press')
+    try {
+      if (useStore.getState().healthSettings?.connected) await syncHealthNow(useStore.getState().healthSettings)
+    } catch { /* the cache stays as it was */ }
+    setNow(new Date())
+  }
+
+  const name = settings.userName === undefined ? 'Buzz' : settings.userName
+  const greeting = `${greetingFor(now)}${name ? `, ${name}` : ''}`
+  const rowProps = (p, extra = {}) => ({
+    peptide: p,
+    done: loggedToday.has(p.id),
+    titration,
+    skipped: skippedIds.has(p.id),
+    skipReason: skipFor(skips, p.id, t)?.reason,
+    onLog: () => logDose(p.id),
+    onLogOnBody: () => setLogOnBody(p.id),
+    onTapLogged: () => setLoggedSheet(p.id),
+    onUndo: () => undoRowLog(p.id),
+    onSkipNow: () => skipMany([p.id]),
+    onSkipWhy: () => setSkipping({ kind: 'peptide', ids: [p.id], name: p.name }),
+    onUnskip: () => unskipToday(p.id),
+    onChangeDose: () => useLogSheet.getState().show(`p:${p.id}`),
+    canPush: canPushOn(p, { pushes, loggedIds: loggedToday, skippedIds, dateStr: t }),
+    pushedFrom: pushedLabel(pushes, p.id, t),
+    onPush: () => { if (pushDose(p.id)) showToast(`${displayName(p)} moved to tomorrow`, () => unpushFrom(p.id)) },
+    selected: selected.has(p.id),
+    onToggleSelect: () => toggleSelect(p.id),
+    onOpenSheet: () => setSheetId(p.id),
+    onOpenVial: () => openStockAt(p.id),
+    onHistory: () => setSheetId(p.id),
+    cascadeIndex: cascade && Date.now() - cascade.at < 3000 ? cascade.ids.indexOf(p.id) : -1,
+    ...extra,
+  })
+
+  const slotRows = slotDue.filter((p) => !grouped.has(p.id))
+  const showRows = !slotComplete || doneOpen
 
   return (
-    <div className="space-y-3">
-      {/* Shown once, on first launch, and never again, it is not a standing
-          row in the column. Afterwards it lives behind the ⓘ in the header. */}
-      <Disclaimer
-        open={!settings.disclaimerDismissed || showAbout}
-        firstRun={!settings.disclaimerDismissed}
-        onClose={() => { updateSettings({ disclaimerDismissed: true }); setShowAbout(false) }}
-      />
+    <PullToRefresh onRefresh={refresh}>
+      <div className="space-y-3" data-testid="today">
+        <AmbientGlow flash={burst} />
+        <Disclaimer open={!settings.disclaimerDismissed || showAbout} firstRun={!settings.disclaimerDismissed}
+          onClose={() => { updateSettings({ disclaimerDismissed: true }); setShowAbout(false) }} />
 
-      {/* 1 · readiness and last night, native app only: readiness opens Readiness, asleep and wake-ups Sleep, resting HR Sleep › Heart */}
-      {sections.includes('readiness') && <Suspense fallback={null}><HomeHealthCard goTo={goTo} /></Suspense>}
-
-      {/* 2 · today's log: screen title + alerts + slot toggle */}
-      <div>
-        <p className="t-caption" style={{ color: 'var(--text-3)' }}>Pepito +</p>
-        <h1 className="t-display mt-1">
-          Today, {now.getDate()} {now.toLocaleDateString(undefined, { month: 'long' })}
-        </h1>
-        <div className="mt-3 flex items-center justify-between gap-4">
-          <p className="t-caption flex items-center gap-2" style={{ color: 'var(--text-3)' }}>
-            {now.toLocaleDateString(undefined, { weekday: 'long' })}
-            <button onClick={() => setShowAbout(true)} aria-label="About this app" style={{ color: 'var(--text-3)' }}>
-              <Info size={12} />
-            </button>
-            {/* The day you want this is the day you open the app meaning to
-                take something and realise you are not going to, so it belongs
-                on this screen and not only in Settings. Hidden while a pause is
-                already running, because the banner below carries Resume. */}
-            {!paused && (
-              <button onClick={() => setPausing(true)} aria-label="Pause the protocol"
-                data-testid="home-pause" style={{ color: 'var(--text-3)' }}>
-                <Pause size={12} />
-              </button>
-            )}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-          <AlertBell alerts={alerts} nudge={nudge} goTo={goTo} onDismissNudge={dismissBackupNudge}
-            stepUps={stepUps} overdue={overdueToday} onLogOverdue={logOverdue} milestones={milestones} />
-          <div className="sunk flex p-1" style={{ borderRadius: 'var(--r-pill)' }}>
-            {['AM', 'PM'].map((s) => (
-              <button key={s} onClick={() => setSlot(s)} aria-label={s}
-                className="relative flex min-h-[36px] items-center gap-1 px-3 text-sm font-medium"
-                style={{ borderRadius: 'var(--r-pill)' }}>
-                {slot === s && <motion.span layoutId="slot-pill" className="absolute inset-0"
-                  style={{ background: 'var(--accent)', borderRadius: 'var(--r-pill)' }} />}
-                <span className="relative flex items-center gap-1"
-                  style={{ color: slot === s ? 'var(--accent-fg)' : 'var(--text-2)' }}>
-                  {s === 'AM' ? <Sun size={14} /> : <Moon size={14} />}{s}
-                </span>
-              </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Pinned above everything, and impossible to dismiss while it stands. */}
-      <SafetyBanner />
-
-      <PausedBanner onAskStepUp={setHeldFor} />
-
-      {/* first-run pointer at the row */}
-      <CoachTip id="log-button" when={slotDue.length > 0}>
-        Tap a row to log it, that is the whole thing. Undo sits on the toast if you mis-tap,
-        and <span className="font-black">…</span> holds skip and vial actions.
-      </CoachTip>
-
-      {/* anything still open from earlier today, without changing tabs */}
-      <EarlierSlot from={earlierSlot} count={earlierDue.length + earlierSupps.length}
-        onLogAll={logEarlier} onSwitch={() => setSlot(earlierSlot)} />
-
-      {/* The day's doses as rows in one card, divided by hairlines. A stack of
-          separate floating cards was most of this screen's visual noise. */}
-      <div className="card rows overflow-hidden">
-        {slotTotal === 0 && (
-          <div className="p-8 text-center">
-            <p className="t-label" style={{ color: 'var(--text-2)' }}>
-              {slot === 'AM' ? "Nothing this morning, you're clear" : "Nothing tonight, you're clear"}
-            </p>
-            {otherCount > 0 && (
-              <button onClick={() => setSlot(otherSlot)} className="t-label mt-2 inline-flex items-center gap-1" style={{ color: 'var(--text)' }}>
-                {otherCount} due this {otherSlot} <ChevronRight size={14} />
-              </button>
-            )}
-          </div>
-        )}
-        {/* One tap for the whole slot. Above the rows because it is the fastest
-            path through them, and gone once nothing is outstanding rather than
-            lingering as a dead button. */}
-        {outstanding > 1 && (
-          <div className="px-4 pb-1 pt-4">
-            <motion.button whileTap={{ scale: 0.98 }} onClick={logSlot} data-testid="log-all"
-              className="btn-primary flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-black">
-              <Check size={14} strokeWidth={3} /> Log all {outstanding} this {slot}
-            </motion.button>
-          </div>
-        )}
-        {/* quieter: a label, not a banner */}
-        {slotDue.length > 0 && slotSupps.length > 0 && (
-          <p className="px-4 pb-1 pt-5 text-xs font-medium"
-            style={{ color: 'var(--text-3)' }} data-testid="inject-heading">
-            Inject
-          </p>
-        )}
-        {slotDue.map((p, i) => (
-          <DueCard key={p.id} peptide={p} index={i} done={loggedToday.has(p.id)}
-            titration={titration}
-            onLog={() => logDose(p.id)}
-            onLogOnBody={() => setLogOnBody(p.id)}
-            onUnlog={() => {
-              if (unlogToday(p.id)) showToast(`${displayName(p)} un-logged, back on the list`)
-            }}
-            selected={selected.has(p.id)} onToggleSelect={() => toggleSelect(p.id)}
-            skipped={skippedIds.has(p.id)}
-            skipReason={skipFor(skips, p.id, t)?.reason}
-            onSkip={() => setSkipping({ kind: 'peptide', ids: [p.id], name: p.name })}
-            onUnskip={() => unskipToday(p.id)}
-            onChangeDose={() => useLogSheet.getState().show(`p:${p.id}`)}
-            canPush={canPushOn(p, { pushes, loggedIds: loggedToday, skippedIds, dateStr: t })}
-            pushedFrom={pushedLabel(pushes, p.id, t)}
-            onPush={() => {
-              if (!pushDose(p.id)) return
-              showToast(`${displayName(p)} moved to tomorrow`, () => unpushFrom(p.id))
-            }}
-            onOpenSheet={setSheetId}
-            beckon={firstRun && i === slotDue.findIndex((x) => !loggedToday.has(x.id))} />
-        ))}
-      </div>
-
-      {/* Oral group, deliberately its own block. No site, no co-draw, no
-          units: tapping it is the whole interaction. */}
-      {slotSupps.length > 0 && (
-        <div className="space-y-2" data-testid="take-group">
-          <p className="px-1 text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-            Take · {suppDone}/{slotSupps.length}
-          </p>
-          {slotSupps.map((sup, i) => (
-            <TakeRow key={sup.id} supplement={sup} taken={takenIds.has(sup.id)} index={i}
-              skipped={skippedSupps.has(sup.id)}
-              onToggle={() => (sup.amountUnit && !takenIds.has(sup.id) ? setAmountSheet({ kind: 'supplement', id: sup.id }) : toggleSupplementTaken(sup.id))}
-              takenLine={sup.amountUnit ? takenAmount(sup.id) : null}
-              onSkip={() => setSkipping({ kind: 'supplement', ids: [sup.id], name: sup.name })}
-              onUnskip={() => {
-                const rec = skips.find((k) => k.kind === 'supplement' && k.supplementId === sup.id && k.date === t)
-                if (rec) unskip(rec.id)
-              }} />
-          ))}
-        </div>
-      )}
-
-      {/* the last row of the slot: as-needed items, never due and never missed */}
-      <AsNeededRow slot={slot} onOpen={() => setAmountSheet({ kind: 'asNeeded', slot })} />
-
-      {/* anything else in the stack, any day: off days, resting, paused, extras */}
-      <button onClick={() => useLogSheet.getState().show()} className="card flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-semibold" data-testid="log-something-else">
-        <Plus size={16} style={{ color: 'var(--text-2)' }} /> Log something else
-      </button>
-
-      {/* resting and paused compounds, each with Restart (was the off-cycle line) */}
-      <RestingCard />
-
-      {/* Below the cards, not above them: the individual doses are the job,
-          and combining them is a shortcut offered once you can see what there
-          is to combine. */}
-      {plan && plan.saved > 0 && selected.size === 0 && (
-        <ShotPlan plan={plan} slot={slot} onAccept={acceptGroup} />
-      )}
-
-      {/* the end of the log: a sauna row (Settings: "Show sauna on Home") */}
-      {sections.includes('sauna') && <SaunaHomeRow />}
-
-      {/* keeps the last card clear of the floating co-draw bar */}
-      {selected.size > 0 && <div aria-hidden className="h-20" />}
-
-      <AsNeededSheet target={amountSheet} onClose={() => setAmountSheet(null)} />
-
-      <CompoundSheet open={!!sheetId} compoundId={sheetId}
-        onClose={() => setSheetId(null)} goTo={goTo} />
-
-      <DoseChangeSheet peptideId={dosing} open={!!dosing} onClose={() => setDosing(null)} />
-
-      <PauseSheet open={pausing} onClose={() => setPausing(false)} />
-      {logOnBody && <LogOnBody peptideId={logOnBody} onClose={() => setLogOnBody(null)} />}
-      <HeldStepUpSheet peptideId={heldFor} open={!!heldFor} onClose={() => setHeldFor(null)} />
-
-      <SkipSheet
-        target={skipping}
-        onClose={() => setSkipping(null)}
-        onConfirm={(reason) => {
-          if (!skipping) return
-          if (skipping.kind === 'supplement') skipSupplement(skipping.ids[0], reason)
-          else skipMany(skipping.ids, reason)
-          setSkipping(null)
-          setSelected(new Set())
-        }} />
-
-      {/* co-draw action bar */}
-      <AnimatePresence>
-        {selected.size > 0 && (
-          <motion.div
-            initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            // z-45 sits above the nav (z-40) but below modals (z-50); --nav-h is
-            // the nav's measured height, safe-area inset included
-            className="fixed inset-x-0 z-[45] px-3"
-            style={{ bottom: 'calc(var(--nav-h, 92px) + 10px)' }}
-            data-testid="codraw-bar"
-          >
-            <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-[14px] p-3 shadow-lg"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 8px 30px rgba(0,0,0,0.45)' }}>
-              <button onClick={() => setSelected(new Set())} className="shrink-0 rounded-full p-2" style={{ background: 'var(--surface-sunk)' }} aria-label="Clear selection">
-                <X size={16} />
-              </button>
-              <div className="min-w-0 flex-1 text-xs font-bold leading-tight">
-                {selected.size} selected{selected.size < 2 ? ' · pick 1 more' : ' · one shot, one site'}
+        {/* the compact bar the title collapses into */}
+        <AnimatePresence>
+          {compact && (
+            <motion.div className="fixed inset-x-0 top-0 z-30 backdrop-blur-xl" data-testid="today-compact-bar"
+              initial={{ y: -56, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -56, opacity: 0 }}
+              style={{ background: 'color-mix(in srgb, var(--bg) 82%, transparent)', borderBottom: '1px solid var(--border)', paddingTop: 'env(safe-area-inset-top)' }}>
+              <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2">
+                <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">{headerDate(now)}</p>
+                <span className="num text-[13px] font-semibold" style={{ color: 'var(--text-2)' }}>{slotDone}/{slotTotal}</span>
+                <SlotSwitch slot={slot} onChange={setSlot} small />
               </div>
-              <motion.button whileTap={{ scale: 0.95 }} data-testid="skip-selected"
-                onClick={() => setSkipping({
-                  kind: 'peptide',
-                  ids: selectedPeptides.map((x) => x.id),
-                  name: selectedPeptides.map((x) => x.name).join(', '),
-                })}
-                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-3 text-xs font-black"
-                style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}
-                aria-label="Skip the selected doses">
-                <SkipForward size={14} /> Skip
-              </motion.button>
-              <motion.button whileTap={{ scale: 0.95 }} disabled={selected.size < 2}
-                onClick={() => setCoDraw(true)}
-                className="btn-primary flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-3 text-sm font-black disabled:opacity-40">
-                <Syringe size={16} /> Log together
-              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 1 · header: the date, a greeting, the slot */}
+        <header data-testid="today-header">
+          <h1 className="t-display" data-testid="today-date">{headerDate(now)}</h1>
+          <div className="mt-2 flex items-center gap-2">
+            <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>
+              <span className="truncate" data-testid="today-greeting">{greeting}</span>
+              <button onClick={() => setShowAbout(true)} aria-label="About this app" style={{ color: 'var(--text-3)' }}><Info size={14} /></button>
+              {!paused && (
+                <button onClick={() => setPausing(true)} aria-label="Pause the protocol" data-testid="home-pause" style={{ color: 'var(--text-3)' }}><Pause size={14} /></button>
+              )}
+            </p>
+            <AlertBell alerts={alerts} nudge={nudge} goTo={goTo} onDismissNudge={dismissBackupNudge}
+              stepUps={stepUps} overdue={overdueToday} onLogOverdue={logOverdue} milestones={milestones} />
+            <SlotSwitch slot={slot} onChange={setSlot} />
+          </div>
+        </header>
+
+        {/* 2 · readiness, one thin line (native) */}
+        {sections.includes('readiness') && (
+          <div className="min-h-[28px]"><Suspense fallback={<div className="skel h-5 w-40 rounded-full" />}><ReadinessLine goTo={goTo} /></Suspense></div>
+        )}
+
+        <SafetyBanner />
+        <PausedBanner onAskStepUp={setHeldFor} />
+
+        {/* 3 · progress and what is due, in one row; swipe it sideways to switch slot */}
+        <div className="card flex items-center gap-4 p-4" data-testid="today-progress" {...slotSwipe} style={{ touchAction: 'pan-y' }}>
+          <div className="relative">
+            <SpringRing value={slotDone} max={Math.max(1, slotTotal)} size={60} stroke={6} bounce={burst} testid="slot-ring"
+              color={slotComplete ? 'var(--good)' : 'var(--accent)'}>
+              <span className="num text-[15px] font-black" data-testid="slot-count"><RollingNumber value={`${slotDone}/${slotTotal}`} /></span>
+            </SpringRing>
+            <Burst fire={burst} big={bigBurst} />
+          </div>
+          <div className="min-w-0 flex-1">
+            {due ? (
+              <>
+                <p className="text-[15px] font-bold" data-testid="due-line">{due.text}</p>
+                {due.carried > 0 && <p className="text-[13px] font-medium" style={{ color: 'var(--warn)' }} data-testid="due-carried">{due.carried} from this morning</p>}
+              </>
+            ) : slotComplete ? (
+              <>
+                <p className="flex items-center gap-1.5 text-[15px] font-bold" data-testid="slot-done-line">{slot} done <Check size={16} strokeWidth={3} style={{ color: 'var(--good)' }} /> <span className="num" style={{ color: 'var(--text-2)' }}>{doneAt}</span></p>
+                {streak >= 7 && <span className="mt-1 inline-flex rounded-full px-2.5 py-1 text-[12px] font-bold tint-good" data-testid="streak-chip">{streak >= 7 && streak < 14 ? '7' : streak} days on protocol</span>}
+              </>
+            ) : (
+              <p className="text-[15px] font-semibold" style={{ color: 'var(--text-2)' }} data-testid="nothing-due">{slot === 'AM' ? 'Nothing this morning' : 'Nothing tonight'}</p>
+            )}
+            {!due && next && (
+              <p className="num text-[13px] font-medium" style={{ color: 'var(--text-2)' }} data-testid="next-countdown">Next: {next.name} in {countdownWords(next.at - now)}</p>
+            )}
+          </div>
+          {due && due.count > 0 && (
+            <Press onClick={logAll} hapticKind={null} data-testid="log-all" className="btn-primary shrink-0 rounded-full px-4 py-2.5 text-[13px] font-black">
+              Log all
+            </Press>
+          )}
+        </div>
+
+        <CoachTip id="log-button" when={slotDue.length > 0}>
+          Swipe a row right to log it, left to skip. Hold a row for more. Undo sits on the toast if you mis-tap.
+        </CoachTip>
+
+        {/* 4 · the doses: full rows, swipe right to log, left to skip; groups and blends are one row */}
+        {slotComplete && !doneOpen && (
+          <button onClick={() => setDoneOpen(true)} className="card flex w-full items-center gap-3 px-4 py-3 text-left" data-testid="slot-done-collapsed">
+            <Check size={16} strokeWidth={3} style={{ color: 'var(--good)' }} />
+            <span className="min-w-0 flex-1 text-[15px] font-semibold">{slot} done{doneAt ? ` · ${doneAt}` : ''}</span>
+            <ChevronDown size={16} style={{ color: 'var(--text-3)' }} />
+          </button>
+        )}
+        {showRows && (carried.length > 0 || slotDue.length > 0) && (
+          <div className="card rows overflow-hidden" data-testid="dose-list">
+            {carried.map((p, i) => <DoseRow key={`c-${p.id}`} index={i} {...rowProps(p, { fromEarlier: true, canPush: false })} />)}
+            {groups.map((g) => <GroupRow key={g.items.map((x) => x.id).join('+')} group={g} peptides={peptides} titration={titration} onLog={() => openGroup(g)}
+              onSkip={() => skipMany(g.items.map((x) => x.id))} />)}
+            {slotRows.map((p, i) => <DoseRow key={p.id} index={carried.length + i} {...rowProps(p)} beckon={firstRun && i === slotRows.findIndex((x) => !loggedToday.has(x.id))} />)}
+          </div>
+        )}
+        {slotDue.length === 0 && carried.length === 0 && !slotComplete && (
+          <div className="card flex items-center gap-3 px-4 py-4" data-testid="today-empty" {...slotSwipe}>
+            <span className="min-w-0 flex-1 text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>{slot === 'AM' ? 'No doses this morning.' : 'No doses tonight.'}</span>
+            <Press onClick={() => setSlot(slot === 'AM' ? 'PM' : 'AM')} className="rounded-full px-3 py-2 text-[13px] font-bold" style={{ background: 'var(--surface-sunk)' }}>See {slot === 'AM' ? 'PM' : 'AM'}</Press>
+          </div>
+        )}
+        {(plan?.groups || []).filter((g) => g.separate).map((g, i) => (
+          <p key={i} className="flex items-start gap-2 px-1 text-[13px] font-medium leading-relaxed" data-testid="separate-note" style={{ color: 'var(--text-2)' }}>
+            <ShieldCheck size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--warn)' }} />
+            <span><span className="font-semibold" style={{ color: 'var(--text)' }}>{g.items.map((x) => x.name).join(', ')}</span>{', '}{g.separateReason || 'always injected on its own.'}</span>
+          </p>
+        ))}
+
+        {/* 5 · supplements, topicals and as-needed: one collapsed row */}
+        <SupplementsBlock supp={supp} open={suppOpen} setOpen={setSuppOpen} slot={slot}
+          takenIds={takenIds} skippedIds={skippedSupps}
+          onTakeAll={() => logMany([], supp.outstanding.map((x) => x.id))}
+          onToggle={(sup) => (sup.amountUnit && !takenIds.has(sup.id) ? setAmountSheet({ kind: 'supplement', id: sup.id }) : toggleSupplementTaken(sup.id))}
+          takenAmount={takenAmount}
+          onSkip={(sup) => skipSupplement(sup.id)}
+          onUnskip={(sup) => { const rec = skips.find((k) => k.kind === 'supplement' && k.supplementId === sup.id && k.date === t); if (rec) unskip(rec.id) }}
+          onAsNeeded={() => setAmountSheet({ kind: 'asNeeded', slot })} />
+
+        {/* 6 · alerts, only when there is one */}
+        {alertBits.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px] font-semibold" data-testid="alerts-line">
+            <AlertTriangle size={14} style={{ color: alertBits[0].tone }} />
+            {alertBits.map((a, i) => (
+              <button key={`${a.id}-${a.text}`} onClick={() => openStockAt(a.id)} style={{ color: a.tone }} data-testid="alert-bit">
+                {a.text}{i < alertBits.length - 1 ? <span style={{ color: 'var(--text-3)' }}> ·</span> : null}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* 7 · resting chips */}
+        <RestingChips />
+
+        {/* 8 · sauna */}
+        {sections.includes('sauna') && <SaunaHomeRow />}
+
+        {selected.size > 0 && <div aria-hidden className="h-20" />}
+        <div aria-hidden className="h-16" />
+
+        <Fab goTo={goTo} hidden={selected.size > 0} />
+
+        <AsNeededSheet target={amountSheet} onClose={() => setAmountSheet(null)} />
+        <CompoundSheet open={!!sheetId} compoundId={sheetId} onClose={() => setSheetId(null)} goTo={goTo} />
+        <DoseChangeSheet peptideId={dosing} open={!!dosing} onClose={() => setDosing(null)} />
+        <PauseSheet open={pausing} onClose={() => setPausing(false)} />
+        {logOnBody && <LogOnBody peptideId={logOnBody} onClose={() => setLogOnBody(null)} />}
+        <HeldStepUpSheet peptideId={heldFor} open={!!heldFor} onClose={() => setHeldFor(null)} />
+        <LoggedSheet peptideId={loggedSheet} onClose={() => setLoggedSheet(null)} />
+
+        <SkipSheet target={skipping} onClose={() => setSkipping(null)}
+          onConfirm={(reason) => {
+            if (!skipping) return
+            if (skipping.kind === 'supplement') skipSupplement(skipping.ids[0], reason)
+            else skipMany(skipping.ids, reason)
+            setSkipping(null)
+            setSelected(new Set())
+          }} />
+
+        {/* co-draw action bar */}
+        <AnimatePresence>
+          {selected.size > 0 && !coDraw && (
+            <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="fixed inset-x-0 z-[45] px-3" style={{ bottom: 'calc(var(--nav-h, 92px) + 10px)' }} data-testid="codraw-bar">
+              <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-[14px] p-3"
+                style={{ background: 'var(--surface-solid)', border: '1px solid var(--border)', boxShadow: '0 8px 30px rgba(0,0,0,0.45)' }}>
+                <button onClick={() => setSelected(new Set())} className="shrink-0 rounded-full p-2" style={{ background: 'var(--surface-sunk)' }} aria-label="Clear selection"><X size={16} /></button>
+                <div className="min-w-0 flex-1 text-[13px] font-bold leading-tight">{selected.size} selected{selected.size < 2 ? ' · pick 1 more' : ' · one shot, one site'}</div>
+                <button data-testid="skip-selected" onClick={() => setSkipping({ kind: 'peptide', ids: selectedPeptides.map((x) => x.id), name: selectedPeptides.map((x) => x.name).join(', ') })}
+                  className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-3 text-[13px] font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} aria-label="Skip the selected doses">
+                  <SkipForward size={14} /> Skip
+                </button>
+                <button disabled={selected.size < 2} onClick={() => setCoDraw(true)} className="btn-primary flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-3 text-[13px] font-black disabled:opacity-40">
+                  <Syringe size={16} /> Log together
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <CoDrawModal open={coDraw} onClose={() => { setCoDraw(false); setSelected(new Set()) }} peptides={selectedPeptides} />
+      </div>
+    </PullToRefresh>
+  )
+}
+
+/** AM / PM, a pill that slides. */
+function SlotSwitch({ slot, onChange, small = false }) {
+  return (
+    <div className="sunk flex shrink-0 p-1" style={{ borderRadius: 'var(--r-pill)' }} data-testid={small ? 'slot-switch-compact' : 'slot-switch'}>
+      {['AM', 'PM'].map((s) => (
+        <button key={s} onClick={() => onChange(s)} aria-label={s} aria-pressed={slot === s}
+          className={`relative flex items-center gap-1 px-3 text-[13px] font-semibold ${small ? 'min-h-[28px]' : 'min-h-[36px]'}`} style={{ borderRadius: 'var(--r-pill)' }}>
+          {slot === s && <motion.span layoutId={small ? 'slot-pill-compact' : 'slot-pill'} className="absolute inset-0" style={{ background: 'var(--accent)', borderRadius: 'var(--r-pill)' }} />}
+          <span className="relative flex items-center gap-1" style={{ color: slot === s ? 'var(--accent-fg)' : 'var(--text-2)' }}>
+            {s === 'AM' ? <Sun size={13} /> : <Moon size={13} />}{s}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * One dose. Swipe right to log, left to skip (an undo once logged). Tap the
+ * Log button or the row to log; tap a logged row for Undo, Change time, Change
+ * dose. Hold for everything else.
+ */
+function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, onLog, onLogOnBody, onTapLogged, onUndo, onSkipNow, onSkipWhy, onUnskip, onChangeDose, canPush, pushedFrom, onPush, selected, onToggleSelect, onOpenSheet, onOpenVial, onHistory, beckon, fromEarlier = false, cascadeIndex = -1 }) {
+  const level = useMotionLevel()
+  const { dose } = currentRung(p, titration[p.id])
+  const nasal = isNasal(p)
+  const units = nasal ? null : unitsFor(p, dose)
+  const name = displayName(p)
+  const wasDone = useRef(done)
+  const [fill, setFill] = useState(false)
+  useEffect(() => {
+    if (done && !wasDone.current) setFill(true)
+    wasDone.current = done
+  }, [done])
+
+  const actions = done
+    ? [
+      { label: 'Undo', icon: Undo2, onSelect: onUndo, testid: 'ctx-undo' },
+      { label: 'Change time', icon: Clock, onSelect: onTapLogged, testid: 'ctx-time' },
+      { label: 'Change dose', icon: SlidersHorizontal, onSelect: onChangeDose, testid: 'ctx-dose' },
+      { label: 'View history', icon: History, onSelect: onHistory, testid: 'ctx-history' },
+    ]
+    : skipped
+      ? [{ label: 'Undo skip', icon: Undo2, onSelect: onUnskip, testid: 'ctx-unskip' }, { label: 'View history', icon: History, onSelect: onHistory }]
+      : [
+        { label: 'Log', icon: Check, onSelect: onLog, testid: 'ctx-log' },
+        { label: 'Log on body', icon: PersonStanding, onSelect: onLogOnBody, testid: 'ctx-log-body', hidden: nasal },
+        { label: 'Skip', icon: SkipForward, onSelect: onSkipWhy, testid: 'ctx-skip' },
+        { label: 'Change dose', icon: SlidersHorizontal, onSelect: onChangeDose, testid: 'ctx-dose' },
+        { label: 'Push to tomorrow', icon: CalendarArrowDown, onSelect: onPush, testid: 'ctx-push', hidden: !canPush },
+        { label: selected ? 'Remove from co-draw' : 'Log together', icon: Layers, onSelect: onToggleSelect, testid: 'row-codraw', hidden: nasal || p.alwaysSeparate },
+        { label: 'Open vial', icon: Beaker, onSelect: onOpenVial, testid: 'ctx-vial' },
+        { label: 'View history', icon: History, onSelect: onHistory, testid: 'ctx-history' },
+        { label: 'Pause', icon: Pause, onSelect: () => useLogSheet.getState().showPause(p.id), testid: 'pause-peptide' },
+      ]
+
+  if (skipped) {
+    return (
+      <ContextMenu actions={actions} testid="skipped-row">
+        <SwipeRow onSkip={onUnskip} canLog={false} skipLabel="Undo" skipIcon={Undo2}>
+          <div className="flex items-center gap-3 p-4" style={{ opacity: 0.6 }}>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-semibold leading-tight">{name}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>
+                <SkipForward size={12} /> Skipped today{skipReason ? ` · ${REASON_LABEL[skipReason] || skipReason}` : ''}
+              </p>
+            </div>
+            <button onClick={onUnskip} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-black"
+              style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} aria-label={`Undo skip: ${p.name}`}>
+              <Undo2 size={14} /> Undo
+            </button>
+          </div>
+        </SwipeRow>
+      </ContextMenu>
+    )
+  }
+
+  return (
+    <ContextMenu actions={actions} testid="dose-row-wrap" style={selected ? { background: 'var(--surface-sunk)' } : undefined}>
+      <SwipeRow onLog={done ? null : onLog} onSkip={done ? onUndo : onSkipNow} canLog={!done} skipLabel={done ? 'Undo' : 'Skip'} skipIcon={done ? Undo2 : SkipForward} logIcon={Check}>
+        <motion.div layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(index * 0.03, 0.2) }}
+          className="relative" style={done ? { background: 'color-mix(in srgb, var(--good) 8%, var(--surface))' } : undefined}>
+          {/* Log all fills the rows one after another */}
+          {fill && level === 'full' && (
+            <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'color-mix(in srgb, var(--good) 22%, transparent)', originX: 0 }}
+              initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: 1, opacity: 0 }}
+              transition={{ scaleX: { duration: 0.32, delay: Math.max(0, cascadeIndex) * 0.07 }, opacity: { duration: 0.5, delay: 0.3 + Math.max(0, cascadeIndex) * 0.07 } }}
+              onAnimationComplete={() => setFill(false)} />
+          )}
+          <div onClick={done ? onTapLogged : onLog}
+            onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (done ? onTapLogged : onLog)() } }}
+            role="button" tabIndex={0} data-testid="log-row" data-done={done ? 'true' : undefined}
+            className={`relative flex min-w-0 cursor-pointer items-center gap-3 p-4 text-left ${beckon ? 'beckon' : ''}`}
+            aria-label={done ? `${p.name} logged, tap for Undo, Change time, Change dose` : `Log ${p.name}`}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold leading-tight">{name}{p.blend && <span className="ml-1.5 text-[12px] font-semibold" style={{ color: 'var(--text-3)' }}>blend</span>}</span>
+              <span className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-[15px] font-bold tabular-nums">{formatDose(dose, p.ladder.unit)}</span>
+                {!nasal && <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--text-2)' }}>{formatUnitsLong(units)}</span>}
+              </span>
+              <span className="mt-1 flex items-center gap-1 text-[13px] font-medium leading-tight" style={{ color: fromEarlier ? 'var(--warn)' : 'var(--text-3)' }}>
+                <Clock size={12} /> {fromEarlier ? 'from this morning' : p.timing}
+              </span>
+              {pushedFrom && (
+                <span className="mt-1 flex min-w-0 items-center gap-1 text-[13px] font-medium leading-tight" data-testid="pushed-marker" style={{ color: 'var(--text-3)' }}>
+                  <CalendarArrowDown size={12} className="shrink-0" /><span className="min-w-0 truncate">{pushedFrom}</span>
+                </span>
+              )}
+            </span>
+            {done ? (
+              <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+                data-testid="unlog-row" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]" style={{ background: 'var(--surface-sunk)', color: 'var(--good)' }}>
+                <Check size={24} strokeWidth={3} />
+              </motion.span>
+            ) : (
+              <span className="flex shrink-0 items-center gap-2">
+                {!nasal && (
+                  <button onClick={(e) => { e.stopPropagation(); onLogOnBody?.() }} onKeyDown={(e) => e.stopPropagation()} data-testid="log-on-body"
+                    aria-label={`Log ${p.name} on body`} className="flex h-11 w-9 items-center justify-center rounded-[12px]" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>
+                    <PersonStanding size={16} />
+                  </button>
+                )}
+                <span className="btn-primary flex h-11 min-w-[52px] items-center justify-center rounded-[14px] px-3 text-[13px] font-black">Log</span>
+              </span>
+            )}
+          </div>
+        </motion.div>
+      </SwipeRow>
+    </ContextMenu>
+  )
+}
+
+/** A draw-together group as one row: the names, the shot, Log together. */
+function GroupRow({ group, peptides, titration, onLog, onSkip }) {
+  const names = group.items.map((i) => displayName(peptides.find((p) => p.id === i.id) || { name: i.name }))
+  return (
+    <SwipeRow onLog={onLog} onSkip={onSkip} logIcon={Layers} logLabel="Log together">
+      <div className="flex items-center gap-3 p-4" data-testid="group-row" data-groups={JSON.stringify(group.items.map((x) => x.name))}>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-tight">{names.join(' + ')}</span>
+          <span className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-[15px] font-bold tabular-nums">{formatUnitsLong(group.units)}</span>
+            <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--text-2)' }}>{round(group.ml, 2)} mL, one shot</span>
+          </span>
+          <span className="mt-1 flex items-center gap-1 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}><Layers size={12} /> Drawn together, safe to mix, up to {MAX_GROUP_ML} mL</span>
+        </span>
+        <Press onClick={onLog} data-testid="log-together" className="btn-primary flex h-11 shrink-0 items-center justify-center rounded-[14px] px-3 text-[13px] font-black">Log</Press>
+      </div>
+    </SwipeRow>
+  )
+}
+
+/** Supplements, topicals and as-needed: one row that opens with a spring. */
+function SupplementsBlock({ supp, open, setOpen, slot, takenIds, skippedIds, onTakeAll, onToggle, takenAmount, onSkip, onUnskip, onAsNeeded }) {
+  const level = useMotionLevel()
+  if (!supp.due.length) return <AsNeededRow slot={slot} onOpen={onAsNeeded} />
+  return (
+    <div className="card overflow-hidden" data-testid="take-group">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <button onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={open} data-testid="supplements-toggle">
+          <Pill size={16} style={{ color: supp.allDone ? 'var(--good)' : 'var(--text-2)' }} />
+          <span className="min-w-0 flex-1 text-[15px] font-semibold" data-testid="supplements-line">
+            {supp.allDone ? <>Supplements <Check size={14} strokeWidth={3} className="inline" style={{ color: 'var(--good)' }} /></> : <>Supplements <span className="num" style={{ color: 'var(--text-2)' }}>· {supp.done}/{supp.total}</span></>}
+          </span>
+          <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}><ChevronDown size={16} style={{ color: 'var(--text-3)' }} /></motion.span>
+        </button>
+        {!supp.allDone && supp.outstanding.length > 0 && (
+          <Press onClick={onTakeAll} hapticKind={null} data-testid="take-all" className="shrink-0 rounded-full px-3 py-2 text-[13px] font-black" style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}>Take all</Press>
+        )}
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            transition={level === 'full' ? { type: 'spring', stiffness: 300, damping: 30 } : { duration: 0.15 }} className="overflow-hidden">
+            <div className="space-y-2 px-3 pb-3">
+              {supp.due.map((sup, i) => (
+                <TakeRow key={sup.id} supplement={sup} taken={takenIds.has(sup.id)} index={i} skipped={skippedIds.has(sup.id)}
+                  onToggle={() => onToggle(sup)} takenLine={sup.amountUnit ? takenAmount(sup.id) : null}
+                  onSkip={() => onSkip(sup)} onUnskip={() => onUnskip(sup)} />
+              ))}
+              <p className="px-1 pt-1 text-[12px] font-semibold" style={{ color: 'var(--text-3)' }}>As needed</p>
+              <AsNeededRow slot={slot} onOpen={onAsNeeded} />
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-
-      <CoDrawModal
-        open={coDraw}
-        onClose={() => { setCoDraw(false); setSelected(new Set()) }}
-        peptides={selectedPeptides}
-      />
     </div>
+  )
+}
+
+/** "GHK-Cu resting · Restart", one chip each. */
+function RestingChips() {
+  const peptides = useStore((s) => s.peptides)
+  const pauses = useStore((s) => s.pauses)
+  const showRestart = useLogSheet((s) => s.showRestart)
+  const list = useMemo(() => restingList(peptides, todayStr(), { pauses }), [peptides, pauses])
+  if (!list.length) return null
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="resting-card">
+      {list.map((r) => (
+        <Press key={r.id} onClick={() => showRestart(r.id)} data-testid="resting-restart" data-kind={r.kind}
+          className="flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>
+          <Moon size={13} /> {r.name} {r.kind === 'paused' ? 'paused' : r.kind === 'finished' ? 'rest finished' : 'resting'} <span style={{ color: 'var(--text-3)' }}>·</span> <span style={{ color: 'var(--text)' }}>Restart</span>
+        </Press>
+      ))}
+    </div>
+  )
+}
+
+/** Tap a logged row: Undo, Change time, Change dose. */
+function LoggedSheet({ peptideId, onClose }) {
+  const peptides = useStore((s) => s.peptides)
+  const doseLogs = useStore((s) => s.doseLogs)
+  const undoRowLog = useStore((s) => s.undoRowLog)
+  const setLogTime = useStore((s) => s.setLogTime)
+  const t = todayStr()
+  const p = peptides.find((x) => x.id === peptideId)
+  const log = peptideId ? doseLogs.filter((l) => l.peptideId === peptideId && l.date === t).at(-1) : null
+  const [time, setTime] = useState('')
+  useEffect(() => {
+    if (!log) return
+    const d = new Date(log.loggedAt)
+    setTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+  }, [log?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const open = !!(p && log)
+  return (
+    <Modal open={open} onClose={onClose} title={p ? displayName(p) : ''}>
+      {open && (
+        <div className="space-y-3 pb-2" data-testid="logged-sheet">
+          <p className="text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>
+            Logged {formatDose(log.doseValue ?? currentRung(p, useStore.getState().titration[p.id]).dose, p.ladder?.unit)} at {new Date(log.loggedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}
+          </p>
+          <Press onClick={() => { undoRowLog(p.id); onClose() }} className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-[15px] font-black" style={{ background: 'var(--surface-sunk)' }} data-testid="logged-undo">
+            <Undo2 size={16} /> Undo
+          </Press>
+          <div className="flex items-center gap-2">
+            <label className="min-w-0 flex-1 text-[15px] font-semibold" htmlFor="log-time">Change time</label>
+            <input id="log-time" type="time" className="input !w-32" value={time} onChange={(e) => setTime(e.target.value)} data-testid="logged-time" />
+            <Press onClick={() => {
+              const [h, m] = time.split(':').map(Number)
+              const d = new Date(log.loggedAt); d.setHours(h || 0, m || 0, 0, 0)
+              setLogTime(log.id, d.toISOString()); onClose()
+            }} className="btn-primary rounded-full px-4 py-2.5 text-[13px] font-black" data-testid="logged-time-save">Save</Press>
+          </div>
+          <Press onClick={() => { onClose(); useLogSheet.getState().show(`p:${p.id}`) }} className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-[15px] font-black" style={{ background: 'var(--surface-sunk)' }} data-testid="logged-dose">
+            <SlidersHorizontal size={16} /> Change dose
+          </Press>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+// ------------------------------------------------------------ the + button
+
+const FAB_ITEMS = [
+  { id: 'log', label: 'Log something', icon: Search },
+  { id: 'try', label: 'Try something new', icon: Sparkles },
+  { id: 'blend', label: 'Make a blend', icon: FlaskConical },
+  { id: 'vial', label: 'Open a vial', icon: Beaker },
+  { id: 'stock', label: 'Add stock', icon: Package },
+]
+
+/** Bottom right, above the tab bar. Tap for the menu; hold to go straight to Log something. */
+function Fab({ goTo, hidden }) {
+  const [open, setOpen] = useState(false)
+  const [sheet, setSheet] = useState(null) // 'try' | 'vial'
+  const level = useMotionLevel()
+  const press = useLongPress(() => { haptic('press'); useLogSheet.getState().show() })
+  // the toast slides in where the + sits, so the + steps up while one shows
+  const toastUp = useStore((s) => !!s.toast)
+  const pick = (id) => {
+    setOpen(false)
+    if (id === 'log') useLogSheet.getState().show()
+    if (id === 'try') setSheet('try')
+    if (id === 'blend') useLogSheet.getState().showBlend('new')
+    if (id === 'vial') setSheet('vial')
+    if (id === 'stock') { useNav.setState({ stockFocus: 'add' }); goTo('supplies') }
+  }
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="fixed inset-0 z-[46]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}
+            style={{ background: 'rgba(4, 6, 12, 0.6)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }} data-testid="fab-backdrop" />
+        )}
+      </AnimatePresence>
+      <motion.div className="fixed right-4 z-[47] flex flex-col items-end gap-2" style={{ bottom: 'calc(var(--nav-h, 92px) + 16px)' }}
+        animate={{ y: toastUp && !open ? -64 : 0 }} transition={level === 'off' ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}>
+        <AnimatePresence>
+          {open && FAB_ITEMS.map((it, i) => {
+            const Icon = it.icon
+            return (
+              <motion.button key={it.id} onClick={() => pick(it.id)} data-testid={`fab-${it.id}`}
+                initial={{ opacity: 0, y: 24, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.85 }}
+                transition={level === 'full' ? { type: 'spring', stiffness: 520, damping: 30, delay: (FAB_ITEMS.length - 1 - i) * 0.035 } : { duration: 0.12 }}
+                className="flex items-center gap-3 rounded-full py-2.5 pl-4 pr-3 text-[15px] font-semibold"
+                style={{ background: 'var(--surface-solid)', border: '1px solid var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+                {it.label}<Icon size={18} style={{ color: 'var(--text-2)' }} />
+              </motion.button>
+            )
+          })}
+        </AnimatePresence>
+        {!hidden && (
+          <motion.button onClick={() => { haptic('press'); setOpen((v) => !v) }} {...press} data-testid="fab" aria-label={open ? 'Close' : 'Add or log'} aria-expanded={open}
+            whileTap={level === 'full' ? { scale: 0.9 } : undefined}
+            className="btn-primary flex h-14 w-14 items-center justify-center rounded-full" style={{ boxShadow: '0 10px 28px rgba(132, 204, 22, 0.35)' }}>
+            <motion.span animate={{ rotate: open ? 45 : 0 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }}><Plus size={26} strokeWidth={2.6} /></motion.span>
+          </motion.button>
+        )}
+      </motion.div>
+      <TrySheet open={sheet === 'try'} onClose={() => setSheet(null)} />
+      <OpenVialSheet open={sheet === 'vial'} onClose={() => setSheet(null)} />
+    </>
+  )
+}
+
+/** Try something new: any compound from the library, Just today or Add to my stack. The dose is yours to type. */
+function TrySheet({ open, onClose }) {
+  const peptides = useStore((s) => s.peptides)
+  const tryCompound = useStore((s) => s.tryCompound)
+  const [q, setQ] = useState('')
+  const [pick, setPick] = useState(null)
+  const [dose, setDose] = useState('')
+  const [unit, setUnit] = useState('mg')
+  useEffect(() => { if (open) { setQ(''); setPick(null); setDose(''); setUnit('mg') } }, [open])
+  const known = useMemo(() => new Set(peptides.map((p) => p.name.toLowerCase())), [peptides])
+  const list = useMemo(() => {
+    const all = REFERENCE_COMPOUNDS.filter((c) => !known.has(String(c.name).toLowerCase()))
+    const s = q.trim().toLowerCase()
+    return (s ? all.filter((c) => c.name.toLowerCase().includes(s)) : all).slice(0, 40)
+  }, [q, known])
+  const custom = q.trim() && !list.some((c) => c.name.toLowerCase() === q.trim().toLowerCase()) ? { id: null, name: q.trim() } : null
+  const go = (mode) => { if (tryCompound({ refId: pick.id, name: pick.name, dose, unit, mode })) onClose() }
+  return (
+    <Modal open={open} onClose={onClose} title="Try something new"
+      pinned={!pick ? (
+        <div className="flex items-center gap-2 rounded-[10px] px-3" style={{ background: 'var(--surface-sunk)' }}>
+          <Search size={16} style={{ color: 'var(--text-3)' }} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Any compound" aria-label="Any compound" className="min-w-0 flex-1 bg-transparent py-3 text-[15px] outline-none" data-testid="try-search" />
+        </div>
+      ) : null}>
+      {!pick ? (
+        <div className="rows pb-2" data-testid="try-list">
+          {custom && <button onClick={() => setPick(custom)} className="flex w-full items-center gap-2 py-3 text-left text-[15px] font-semibold" data-testid="try-custom"><Plus size={15} /> {custom.name}</button>}
+          {list.map((c) => (
+            <button key={c.id} onClick={() => setPick(c)} className="flex w-full items-center gap-2 py-3 text-left text-[15px] font-semibold" data-testid="try-item">
+              <span className="min-w-0 flex-1 truncate">{c.name}</span><ChevronRight size={15} style={{ color: 'var(--text-3)' }} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3 pb-2" data-testid="try-confirm">
+          <p className="text-[15px] font-bold">{pick.name}</p>
+          <div className="flex items-center gap-2">
+            <input type="number" inputMode="decimal" value={dose} onChange={(e) => setDose(e.target.value)} placeholder="Dose" aria-label="Dose" className="input min-w-0 flex-1" data-testid="try-dose" />
+            <div className="sunk flex p-1" style={{ borderRadius: 'var(--r-pill)' }}>
+              {['mcg', 'mg'].map((u) => (
+                <button key={u} onClick={() => setUnit(u)} aria-pressed={unit === u} className="min-h-[32px] rounded-full px-3 text-[13px] font-bold"
+                  style={unit === u ? { background: 'var(--accent)', color: 'var(--accent-fg)' } : { color: 'var(--text-2)' }}>{u}</button>
+              ))}
+            </div>
+          </div>
+          <p className="text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>The dose you took or plan to take. Nothing is suggested.</p>
+          <div className="flex gap-2">
+            <Press disabled={!(Number(dose) > 0)} onClick={() => go('today')} hapticKind={null} className="btn-primary flex-1 rounded-full py-3 text-[15px] font-black disabled:opacity-40" data-testid="try-today">Just today</Press>
+            <Press disabled={!(Number(dose) > 0)} onClick={() => go('stack')} className="flex-1 rounded-full py-3 text-[15px] font-black disabled:opacity-40" style={{ background: 'var(--surface-sunk)' }} data-testid="try-stack">Add to my stack</Press>
+          </div>
+          <button onClick={() => setPick(null)} className="w-full py-2 text-[13px] font-semibold" style={{ color: 'var(--text-3)' }}>Back</button>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/** Open a vial: every compound with a sealed vial; tapping one opens it with its last reconstitution. */
+function OpenVialSheet({ open, onClose }) {
+  const peptides = useStore((s) => s.peptides)
+  const vials = useStore((s) => s.vials)
+  const openSealedVial = useStore((s) => s.openSealedVial)
+  const rows = useMemo(() => peptides.map((p) => ({ p, sealed: vials.filter((v) => v.peptideId === p.id).reduce((n, v) => n + (v.qtyOnHand || 0), 0) }))
+    .filter((r) => r.sealed > 0).sort((a, b) => a.p.name.localeCompare(b.p.name)), [peptides, vials])
+  return (
+    <Modal open={open} onClose={onClose} title="Open a vial">
+      <div className="rows pb-2" data-testid="open-vial-list">
+        {rows.length === 0 && <p className="py-3 text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>No sealed vials in stock.</p>}
+        {rows.map(({ p, sealed }) => (
+          <button key={p.id} onClick={() => { openSealedVial(p.id); onClose() }} className="flex w-full items-center gap-3 py-3 text-left" data-testid="open-vial-item">
+            <Beaker size={16} style={{ color: 'var(--text-2)' }} />
+            <span className="min-w-0 flex-1 text-[15px] font-semibold">{displayName(p)}</span>
+            <span className="num text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>{sealed} sealed</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
   )
 }
 
@@ -959,316 +1298,3 @@ function Disclaimer({ open, firstRun, onClose }) {
   )
 }
 
-// Fewest-syringes plan for the selected slot. Accepting a group hands straight
-// off to the existing co-draw flow, which re-runs the mix check, gates CAUTION
-// on visual inspection, and takes one site for the whole group.
-/**
- * The combine-your-shots offer, as one row.
- *
- * Shots, units, millilitres and the action — nothing else. The compound names
- * are directly above in the cards this row is about, and repeating them here
- * was most of this block's height for none of its meaning. A *separate*-only
- * plan still gets its say, because "never share a syringe with this" is a
- * safety statement rather than a shortcut.
- */
-function ShotPlan({ plan, slot, onAccept }) {
-  const [why, setWhy] = useState(false)
-  const combinable = plan.groups.filter((g) => g.items.length > 1)
-  const separates = plan.groups.filter((g) => g.separate)
-  if (combinable.length === 0 && separates.length === 0) return null
-
-  const shots = combinable.length
-  const units = combinable.reduce((n, g) => n + g.units, 0)
-  const ml = combinable.reduce((n, g) => n + g.ml, 0)
-
-  return (
-    <motion.div layout className="space-y-2" data-testid="shot-plan"
-      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      {/* The names are deliberately not rendered, the cards above already
-          carry them. They stay on the row as data, so what went into each
-          syringe is still checkable against the matrix. */}
-      {combinable.length > 0 && (
-        <div className="card flex items-center gap-3 p-3" data-testid="codraw-row"
-          data-groups={JSON.stringify(combinable.map((g) => g.items.map((x) => x.name)))}>
-          <Layers size={15} className="shrink-0" style={{ color: 'var(--good)' }} />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-black leading-tight">
-              {shots === 1 ? '1 shot instead of ' : `${shots} shots instead of `}
-              {combinable.reduce((n, g) => n + g.items.length, 0)} this {slot}
-            </p>
-            <p className="text-xs font-bold leading-tight" style={{ color: 'var(--good)' }}>
-              {formatUnitsLong(units)}
-              <span className="font-semibold" style={{ color: 'var(--text-2)' }}> · {round(ml, 2)} mL total</span>
-            </p>
-          </div>
-          <button onClick={() => setWhy((v) => !v)} aria-label="Why these are combined"
-            className="shrink-0 rounded-full p-2"
-            style={{ background: 'var(--surface-sunk)', color: why ? 'var(--good)' : 'var(--text-2)' }}>
-            <Info size={13} />
-          </button>
-          {/* One syringe at a time. Two combinable groups are two separate
-              injections into two separate sites, so the tap opens the first
-              and the row recomputes to offer the next once it is logged,
-              never a single tap that quietly logs one and drops the other. */}
-          <motion.button whileTap={{ scale: 0.94 }} data-testid="log-together"
-            onClick={() => onAccept(combinable[0])}
-            className="btn-primary shrink-0 rounded-full px-3 py-2 text-xs font-black">
-            Log together{shots > 1 ? ` · 1 of ${shots}` : ''}
-          </motion.button>
-        </div>
-      )}
-
-      {/* Behind a tap, not printed: the reasoning is real and has to be
-          reachable, but it is not what the row is for. */}
-      <AnimatePresence initial={false}>
-        {why && combinable.length > 0 && (
-          <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }} data-testid="codraw-note"
-            className="overflow-hidden px-1 text-xs font-medium leading-relaxed"
-            style={{ color: 'var(--text-2)' }}>
-            Only pairs the matrix rates <span className="font-bold">safe to mix</span> are combined, capped at
-            {' '}{MAX_GROUP_ML} mL a syringe, still inspect every draw.
-          </motion.p>
-        )}
-      </AnimatePresence>
-
-      {separates.map((g, i) => (
-        <p key={i} className="flex items-start gap-2 px-1 text-xs font-medium leading-relaxed"
-          data-testid="separate-note" style={{ color: 'var(--text-2)' }}>
-          <ShieldCheck size={12} className="mt-0.5 shrink-0" style={{ color: 'var(--warn)' }} />
-          <span>
-            <span className="font-black" style={{ color: 'var(--text)' }}>{g.items.map((x) => x.name).join(', ')}</span>
-            {', '}{g.separateReason || 'always injected on its own.'}
-          </span>
-        </p>
-      ))}
-    </motion.div>
-  )
-}
-
-/**
- * One dose, one tap.
- *
- * The whole row is the log button. There used to be a circle on the left for
- * co-draw selection and a Log button on the right, which read as two controls
- * for one act; the circle is gone and the row itself is the target.
- *
- * Everything that is not the name, the dose or when to take it has left the
- * card. Rung position, doses-left and the step-up question are all real, and
- * all belong somewhere you go to read rather than somewhere you go to tap —
- * they are on the compound page and in the bell now.
- */
-function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnlog, onChangeDose, selected, onToggleSelect, skipped, skipReason, onSkip, onUnskip, onOpenSheet, beckon, canPush, pushedFrom, onPush }) {
-  const tState = titration[p.id]
-  const { dose } = currentRung(p, tState)
-  const nasal = isNasal(p)
-  const units = nasal ? null : unitsFor(p, dose)
-  const [menu, setMenu] = useState(false)
-  const [dragging, setDragging] = useState(false)
-  const name = displayName(p)
-
-  if (skipped) {
-    return (
-      <motion.div layout className="flex items-center gap-3 p-4" style={{ opacity: 0.6 }}
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 0.6, y: 0 }}>
-        <div className="min-w-0 flex-1">
-          <p className="t-label font-semibold leading-tight">{name}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs font-medium" style={{ color: 'var(--text-3)' }}>
-            <SkipForward size={12} /> Skipped today{skipReason ? ` · ${REASON_LABEL[skipReason] || skipReason}` : ''}
-            <span>· nothing taken from stock</span>
-          </p>
-        </div>
-        <motion.button whileTap={{ scale: 0.92 }} onClick={onUnskip}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-black"
-          style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }}
-          aria-label={`Undo skip: ${p.name}`}>
-          <Undo2 size={14} /> Undo
-        </motion.button>
-      </motion.div>
-    )
-  }
-
-  return (
-    <motion.div layout className="relative overflow-hidden"
-      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: index * 0.03 }}
-      style={selected ? { background: 'var(--surface-sunk)' } : undefined}>
-
-      {/* Revealed by dragging the row aside, the same action the … menu holds,
-          for anyone who reaches for a swipe first. Rendered only while the drag
-          is happening: the row's own background is translucent by design, so a
-          layer parked underneath it shows through at rest. */}
-      {dragging && (
-        <div className="absolute inset-y-0 right-0 flex items-center pr-5" aria-hidden>
-          <span className="flex items-center gap-1 text-xs font-black" style={{ color: 'var(--warn)' }}>
-            <SkipForward size={13} /> Skip
-          </span>
-        </div>
-      )}
-
-      <motion.div
-        drag={done ? false : 'x'}
-        dragConstraints={{ left: -100, right: 0 }}
-        dragElastic={0.06}
-        dragSnapToOrigin
-        onDragStart={() => setDragging(true)}
-        onDragEnd={(e, info) => { setDragging(false); if (info.offset.x < -70) onSkip() }}
-        className="relative flex items-center">
-
-        {/* The row is the button. It is a div rather than a <button> because the
-            cycle line inside it is a control of its own, and a button inside a
-            button is not a thing the browser will render. Keyboard support is
-            wired by hand for the same reason. */}
-        <motion.div whileTap={done ? undefined : { scale: 0.99 }}
-          onClick={done ? undefined : onLog}
-          onKeyDown={done ? undefined : (e) => {
-            if (e.target !== e.currentTarget) return
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onLog() }
-          }}
-          role={done ? undefined : 'button'} tabIndex={done ? undefined : 0}
-          data-testid="log-row" data-done={done ? 'true' : undefined}
-          className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-4 text-left ${beckon ? 'beckon' : ''}`}
-          aria-label={done ? `${p.name} logged` : `Log ${p.name}`}>
-          <span className="min-w-0 flex-1">
-            {/* wraps rather than truncates, a short name is short enough to fit */}
-            <span className="t-label block font-semibold leading-tight">{name}</span>
-            <span className="mt-1 flex items-baseline gap-2">
-              <span className="t-metric-sm tabular-nums">{formatDose(dose, p.ladder.unit)}</span>
-              {!nasal && <span className="t-metric-sm tabular-nums" style={{ color: 'var(--text)' }}>{formatUnitsLong(units)}</span>}
-            </span>
-            <span className="mt-1 flex items-center gap-1 text-xs font-medium leading-tight" style={{ color: 'var(--text-3)' }}>
-              <Clock size={12} /> {p.timing}
-            </span>
-            {/* The same dose, arriving later, quiet, because it is not a
-                problem, just the reason this is here on a day it isn't due.
-                On its own line: appended to the timing note it wrapped that
-                note onto two lines and took the Log button down with it. */}
-            {pushedFrom && (
-              <span className="mt-1 flex min-w-0 items-center gap-1 text-xs font-medium leading-tight"
-                data-testid="pushed-marker" style={{ color: 'var(--text-3)' }}>
-                <CalendarArrowDown size={12} className="shrink-0" />
-                <span className="min-w-0 truncate">{pushedFrom}</span>
-              </span>
-            )}
-          </span>
-          {/* Logged, and tappable again to take it back. The tick used to be a
-              dead mark: once a row was logged the only way out was the toast,
-              which is six seconds long, right for a mis-tap, useless for
-              noticing at bedtime that you ticked the wrong row this morning. */}
-          {done ? (
-            <motion.button whileTap={{ scale: 0.92 }}
-              onClick={(e) => { e.stopPropagation(); onUnlog?.() }}
-              data-testid="unlog-row" aria-label={`Undo log: ${p.name}`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-xs font-black"
-              style={{ background: 'var(--surface-sunk)', color: 'var(--good)' }}>
-              <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 15 }}>
-                <Check size={24} strokeWidth={3} />
-              </motion.span>
-            </motion.button>
-          ) : (
-            /*
-              Two ways to log, stacked so the row cannot wrap at 390px.
-              Quick log is the row itself and stays one tap. Log on body is a
-              deliberate second choice, so it stops the click reaching the row
-              behind it — a mis-fire there would log the dose with no site and
-              leave nothing to correct it from.
-            */
-            <span className="flex shrink-0 flex-col items-center gap-1">
-              <span className="btn-primary flex h-11 w-11 items-center justify-center rounded-[14px] text-xs font-black">
-                Log
-              </span>
-              <motion.button
-                whileTap={{ scale: 0.92 }}
-                onClick={(e) => { e.stopPropagation(); onLogOnBody?.() }}
-                onKeyDown={(e) => e.stopPropagation()}
-                data-testid="log-on-body"
-                aria-label={`Log ${p.name} on body`}
-                className="flex h-8 w-11 items-center justify-center rounded-[12px]"
-                style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}
-              >
-                <PersonStanding size={16} />
-              </motion.button>
-            </span>
-          )}
-        </motion.div>
-
-        {/* everything occasional, out of the way of the thing done daily */}
-        <button onClick={() => setMenu((v) => !v)} data-testid="row-overflow"
-          aria-label={`More for ${p.name}`} aria-expanded={menu}
-          className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          style={{ background: menu ? 'var(--surface-sunk)' : 'transparent', color: 'var(--text-3)' }}>
-          <MoreHorizontal size={18} />
-        </button>
-      </motion.div>
-
-      <AnimatePresence initial={false}>
-        {menu && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }} className="overflow-hidden" data-testid="row-menu">
-            <div className="flex flex-wrap gap-2 px-4 pb-3">
-              {done ? (
-                <MenuAction icon={Undo2} label="Undo log" testid="unlog-peptide"
-                  onClick={() => { setMenu(false); onUnlog?.() }} />
-              ) : (
-                <MenuAction icon={SkipForward} label="Skip" testid="skip-peptide"
-                  onClick={() => { setMenu(false); onSkip() }} />
-              )}
-              {/* Only for compounds taken several days a week: a daily dose has
-                  nowhere to go, since tomorrow already has one of its own. */}
-              {canPush && (
-                <MenuAction icon={CalendarArrowDown} label="Push to tomorrow" testid="push-peptide"
-                  onClick={() => { setMenu(false); onPush?.() }} />
-              )}
-              {!nasal && !p.alwaysSeparate && !done && (
-                <MenuAction icon={Layers} label={selected ? 'In co-draw' : 'Log together'} testid="row-codraw"
-                  active={selected} onClick={() => { setMenu(false); onToggleSelect() }} />
-              )}
-              <MenuAction icon={SlidersHorizontal} label="Change dose" testid="change-dose"
-                onClick={() => { setMenu(false); onChangeDose?.() }} />
-              {!done && (
-                <MenuAction icon={Pause} label="Pause" testid="pause-peptide"
-                  onClick={() => { setMenu(false); useLogSheet.getState().showPause(p.id) }} />
-              )}
-              <MenuAction icon={Info} label="About" testid="open-compound-sheet"
-                onClick={() => { setMenu(false); onOpenSheet?.(p.id) }} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  )
-}
-
-function MenuAction({ icon: Icon, label, onClick, testid, active }) {
-  return (
-    <button onClick={onClick} data-testid={testid}
-      className="flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-black"
-      style={{
-        background: active ? 'color-mix(in srgb, var(--good) 16%, transparent)' : 'var(--surface-sunk)',
-        color: active ? 'var(--good)' : 'var(--text-2)',
-      }}>
-      <Icon size={13} /> {label}
-    </button>
-  )
-}
-
-/**
- * "2 still due from this morning."
- *
- * One line that clears itself without going anywhere, for the doses the app
- * scrolled past when it flipped itself to the evening.
- */
-function EarlierSlot({ from, count, onLogAll, onSwitch }) {
-  if (!from || count <= 0) return null
-  return (
-    <div className="card flex items-center gap-3 p-3" data-testid="earlier-slot">
-      <Clock size={15} className="shrink-0" style={{ color: 'var(--warn)' }} />
-      <button onClick={onSwitch} className="min-w-0 flex-1 text-left text-xs font-bold">
-        {count} still due from this {from === 'AM' ? 'morning' : 'evening'}
-      </button>
-      <motion.button whileTap={{ scale: 0.96 }} onClick={onLogAll} data-testid="log-earlier"
-        className="btn-primary shrink-0 rounded-full px-3 py-2 text-xs font-black">
-        Log {count}
-      </motion.button>
-    </div>
-  )
-}

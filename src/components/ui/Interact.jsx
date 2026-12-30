@@ -220,7 +220,7 @@ export function RollingNumber({ value, className, style, testid }) {
   const text = String(value ?? '')
   const chars = text.split('')
   return (
-    <span className={`num inline-flex overflow-hidden ${className || ''}`} style={{ ...style, lineHeight: 1.15 }} data-testid={testid} aria-label={text}>
+    <span className={`num inline-flex overflow-hidden ${className || ''}`} style={{ ...style, lineHeight: 1.15, height: '1.15em', verticalAlign: '-0.24em' }} data-testid={testid} aria-label={text}>
       {chars.map((c, i) => {
         const key = chars.length - i // from the right, so units stay put as the value grows
         if (!/\d/.test(c)) return <span key={`s${key}`} aria-hidden>{c}</span>

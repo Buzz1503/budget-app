@@ -134,7 +134,9 @@ describe('Home', () => {
     for (const gone of ['EveningCheckCard', 'RecentSitesCard', 'OpenReactionsCard', '<Tomorrow', '<RestingGroup', '<CycleLine', 'CheckinRows', 'HabitChips']) {
       expect(home).not.toContain(gone)
     }
-    // readiness comes first, before the log's title
-    expect(home.indexOf("sections.includes('readiness')")).toBeLessThan(home.indexOf('Today, {now.getDate()}'))
+    // the elite pass: the date first, then readiness as one thin line, then the doses
+    expect(home.indexOf('data-testid="today-date"')).toBeLessThan(home.indexOf("sections.includes('readiness')"))
+    expect(home.indexOf("sections.includes('readiness')")).toBeLessThan(home.indexOf('data-testid="dose-list"'))
+    expect(home).not.toContain('<HomeHealthCard')
   })
 })

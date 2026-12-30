@@ -12,6 +12,8 @@ const none = () => null
 export const HealthBoot = HEALTH_BUILD ? lazy(() => import('../components/health/HealthBoot')) : none
 export const HealthSettings = HEALTH_BUILD ? lazy(() => import('../components/health/HealthSettings')) : none
 export const HomeHealthCard = HEALTH_BUILD ? lazy(() => import('../components/health/HomeHealthCard')) : none
+/** Today's thin readiness row (the elite pass); the full card above is kept for any older caller. */
+export const ReadinessLine = HEALTH_BUILD ? lazy(() => import('../components/health/ReadinessLine')) : none
 export const BodyHealthView = HEALTH_BUILD ? lazy(() => import('../components/health/BodyHealthView')) : none
 // Readiness in detail (was Body › Recovery): opened from the Today card
 export const ReadinessView = BodyHealthView
@@ -28,3 +30,11 @@ export const SleepTab = HEALTH_BUILD ? lazy(() => import('../components/health/S
 export const SaunaHealthProvider = HEALTH_BUILD ? lazy(() => import('../components/health/SaunaHealthProvider')) : none
 export const SaunaWatchCards = HEALTH_BUILD ? lazy(() => import('../components/health/SaunaWatchCards')) : none
 export const SleepReportButtons = HEALTH_BUILD ? lazy(() => import('../components/health/SleepReport')) : none
+
+/** Pull to refresh on Today: sync Apple Health now. Nothing at all on the web. */
+export const syncHealthNow = HEALTH_BUILD
+  ? async ({ sleepPriority, sleepSource } = {}) => {
+    const { useHealth } = await import('./state')
+    await useHealth.getState().sync({ priority: sleepPriority, sleepSource: sleepSource ?? null })
+  }
+  : async () => {}
