@@ -75,6 +75,88 @@ enum DoseIntentSupport {
     }
 }
 
+// MARK: - anything in the stack, by name ("Log MOTS-c", "Restart MOTS-c")
+
+struct StackItemEntity: AppEntity, Identifiable {
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Item")
+    static var defaultQuery = StackItemQuery()
+
+    /// kind:refId
+    var id: String
+    var title: String
+    var line: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(line)")
+    }
+
+    init(entry: Snapshot.LogElse.Entry) {
+        id = entry.id
+        title = entry.name
+        line = entry.chip ?? entry.line
+    }
+}
+
+struct StackItemQuery: EntityStringQuery {
+    static func entries() -> [Snapshot.LogElse.Entry] {
+        guard let le = DoseIntentSupport.snapshot()?.logElse else { return [] }
+        return le.all ?? le.watchList
+    }
+
+    func suggestedEntities() async throws -> [StackItemEntity] {
+        Self.entries().map(StackItemEntity.init(entry:))
+    }
+
+    func entities(for identifiers: [String]) async throws -> [StackItemEntity] {
+        Self.entries().filter { identifiers.contains($0.id) }.map(StackItemEntity.init(entry:))
+    }
+
+    func entities(matching string: String) async throws -> [StackItemEntity] {
+        guard let le = DoseIntentSupport.snapshot()?.logElse, let e = le.find(string) else { return [] }
+        return [StackItemEntity(entry: e)]
+    }
+}
+
+/// "Log MOTS-c in Pepito": the usual dose, now, as Just this once.
+struct LogStackItemIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log something"
+    static var description = IntentDescription("Log anything in my stack at its usual dose, on any day, as just this once.")
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Item") var item: StackItemEntity
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let e = StackItemQuery.entries().first(where: { $0.id == item.id }) else {
+            return .result(dialog: "That is not in your stack any more.")
+        }
+        ActionSink.record(.logExtra(e, source: .siri))
+        let verb = e.kind == "supplement" ? "Taken" : "Logged"
+        return .result(dialog: "\(verb): \(e.name)\(e.line.isEmpty ? "" : ", \(e.line)").")
+    }
+}
+
+/// "Restart MOTS-c in Pepito": starts again today with the same plan, after a confirmation.
+struct RestartStackItemIntent: AppIntent {
+    static var title: LocalizedStringResource = "Restart a compound"
+    static var description = IntentDescription("Restart a resting or paused compound today, with the same plan.")
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Compound") var item: StackItemEntity
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let e = StackItemQuery.entries().first(where: { $0.id == item.id }), e.kind == "peptide" else {
+            return .result(dialog: "That is not a compound in your stack.")
+        }
+        try await requestConfirmation(result: .result(dialog: "Restart \(e.name) today with the same plan?"))
+        ActionSink.record(.restart(refId: e.refId, source: .siri))
+        return .result(dialog: "\(e.name) restarts today.")
+    }
+}
+
 // MARK: - doses
 
 struct LogDoseIntent: AppIntent {

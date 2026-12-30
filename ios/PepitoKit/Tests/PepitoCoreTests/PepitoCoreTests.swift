@@ -36,6 +36,31 @@ final class SnapshotDecodingTests: XCTestCase {
         XCTAssertNil(r(nil, 3).rhrWords)
     }
 
+    func testLogSomethingElseFromTheWatchAndSiri() throws {
+        let s = try fixture()
+        let le = try XCTUnwrap(s.logElse)
+        XCTAssertNotNil(le.all)
+        let reta = Snapshot.LogElse.Entry(refId: "reta", kind: "peptide", name: "Retatrutide", line: "6 mg, 60 units", dose: 6, unit: "mg", step: 2, unitsPer: 10)
+        let mots = Snapshot.LogElse.Entry(refId: "motsc", kind: "peptide", name: "MOTS-c", line: "1 mg", chip: "Resting since 3 Nov", resting: true)
+        let mag = Snapshot.LogElse.Entry(refId: "mag", kind: "supplement", name: "Magnesium", line: "")
+        let list = Snapshot.LogElse(suggested: [mots, reta], recent: [reta, mag], all: [mag, mots, reta])
+        XCTAssertEqual(list.watchList.map(\.refId), ["motsc", "reta", "mag"])
+        XCTAssertEqual(list.find("MOTS")?.refId, "motsc")
+        XCTAssertEqual(list.find("reta")?.refId, "reta")
+        XCTAssertNil(list.find("zz"))
+        let a = PendingAction.logExtra(reta, dose: 8, doseChoice: "new", source: .watch)
+        XCTAssertEqual(a.type, .logExtra)
+        XCTAssertEqual(a.payload.refId, "reta")
+        XCTAssertEqual(a.payload.dose, 8)
+        XCTAssertEqual(a.payload.doseChoice, "new")
+        let r = PendingAction.restart(refId: "motsc", source: .siri)
+        XCTAssertEqual(r.type, .restartCompound)
+        XCTAssertEqual(r.payload.refId, "motsc")
+        // a queued action round-trips through the outbox
+        let back = try JSONDecoder().decode(PendingAction.self, from: JSONEncoder().encode(a))
+        XCTAssertEqual(back, a)
+    }
+
     func testRoundTrips() throws {
         let s = try fixture()
         XCTAssertEqual(try Snapshot.decode(s.encoded()), s)

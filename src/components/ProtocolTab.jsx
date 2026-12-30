@@ -7,6 +7,10 @@ import useStore, { todayStr } from '../store/useStore'
 import CompoundSheet from './CompoundSheet'
 import { currentRung, cycleInfo, prettyDate } from '../lib/schedule'
 import { cycleStatus } from '../lib/due'
+import { protocolGroups } from '../lib/logAnything'
+import { useLogSheet } from '../lib/nav'
+
+const PROTOCOL_GROUPS = [{ id: 'active', label: 'Active' }, { id: 'resting', label: 'Resting' }, { id: 'paused', label: 'Paused' }, { id: 'archived', label: 'Archived' }]
 import { formatDose, isNasal } from '../lib/calc'
 import { stackCost, money } from '../lib/cost'
 import { scheduledWeekdaySet, WEEKDAYS, needsProtocolSetup } from '../lib/daily'
@@ -77,6 +81,8 @@ export default function ProtocolTab({ goTo }) {
   const t = todayStr()
   const [sheetId, setSheetId] = useState(null)
   const [sort, setSort] = useState('name')
+  const showPause = useLogSheet((s) => s.showPause)
+  const showRestart = useLogSheet((s) => s.showRestart)
 
   const rows = useMemo(() => {
     const list = peptides.map((p) => {
@@ -107,6 +113,14 @@ export default function ProtocolTab({ goTo }) {
     }
     return list.sort(byName)
   }, [peptides, titration, openVials, vials, doseLogs, runs, t, leadDays, sort, pauses])
+
+  // Active, Resting, Paused, Archived: each row knows its position and next due date
+  const pushes = useStore((s) => s.pushes)
+  const grouped = useMemo(() => {
+    const g = protocolGroups(rows.map((r) => r.p), t, { pushes, pauses, doseLogs })
+    const byId = new Map(rows.map((r) => [r.p.id, r]))
+    return PROTOCOL_GROUPS.map(({ id, label }) => ({ id, label, rows: g[id].map((x) => ({ ...byId.get(x.peptide.id), position: x.position, nextDue: x.nextDue })) })).filter((x) => x.rows.length)
+  }, [rows, t, pushes, pauses, doseLogs])
 
   // compounds that have quietly been running a long time, surfaced rather than
   // left for someone to notice on their own
@@ -217,59 +231,70 @@ export default function ProtocolTab({ goTo }) {
         </div>
       )}
 
-      <div className="space-y-2" data-testid="protocol-rows">
-        {rows.map((r, i) => (
-          <motion.button key={r.p.id}
-            initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => setSheetId(r.p.id)}
-            data-testid="protocol-row"
-            className="card flex w-full items-start gap-3 p-3 text-left">
-            <div className="mt-1 flex shrink-0 items-center justify-center" style={{ color: 'var(--text-3)' }}>
-              {isNasal(r.p) ? <Wind size={16} /> : <Syringe size={16} />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-sm font-bold leading-tight">{displayName(r.p)}</p>
-                {/* has the dose been moving, at a glance */}
-                <DoseSparkline peptide={r.p} />
-              </div>
-              <p className="truncate text-xs font-semibold tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
-                {r.needsSetup
-                  ? 'no dose set yet'
-                  : `${formatDose(r.dose, r.p.ladder?.unit)} · ${FREQ_LABELS[r.p.frequency] || r.p.frequency} · ${r.p.slot || 'AM'}`}
-              </p>
-              {/* how long, and where in the cycle */}
-              {r.ten?.tenure && (
-                <p className="truncate text-xs font-bold tabular-nums leading-tight" data-testid="protocol-tenure"
-                  style={{ color: r.atCeiling ? 'var(--text)' : 'var(--text-2)' }}>
-                  {r.ten.tenure.running
-                    ? (r.ten.tenure.currentDays === 0 ? 'started today' : `${r.ten.tenure.currentWords} on`)
-                    : `stopped · ${r.ten.tenure.lifetimeWords} lifetime`}
-                  {r.ten.tenure.runCount > 1 && ` · ${r.ten.tenure.runCount} runs`}
-                  {r.atCeiling && ' · at ceiling'}
-                </p>
-              )}
-              {r.status && (
-                <p className="truncate text-xs font-bold tabular-nums leading-tight" data-testid="protocol-cycle"
-                  style={{ color: r.status.on ? 'var(--text-2)' : 'var(--text-3)' }}>
-                  {r.status.words}
-                </p>
-              )}
-              <p className="truncate text-xs font-medium tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
-                {daysWords(r.p)} · {isNasal(r.p) ? 'Nasal' : (r.p.route || 'SubQ')}
-              </p>
-              <p className="mt-1 flex items-center gap-1 truncate text-xs font-bold leading-tight"
-                style={{ color: r.unlinked ? 'var(--warn)' : r.runway?.low ? 'var(--warn)' : 'var(--text-2)' }}>
-                {r.unlinked
-                  ? <><AlertTriangle size={10} /> not in stock, still scheduled</>
-                  : <><Package size={10} /> {r.runway && isFinite(r.runway.days) ? `${durationWords(r.runway.days)} left` : `${r.sealed} sealed`}</>}
-              </p>
-              {/* What this item costs each time it is taken, at today's rate. */}
-              <DosePrice peptide={r.p} />
-            </div>
-            <ChevronRight size={16} className="mt-1 shrink-0" style={{ color: 'var(--text-2)' }} />
-          </motion.button>
+      <div className="space-y-4" data-testid="protocol-rows">
+        {grouped.map((group) => (
+          <section key={group.id} className="space-y-2" data-testid={`protocol-group-${group.id}`}>
+            <p className="px-1 text-[13px] font-semibold" style={{ color: 'var(--text-3)' }}>{group.label} · {group.rows.length}</p>
+            {group.rows.map((r, i) => (
+              <motion.div key={r.p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }} className="card overflow-hidden" data-testid="protocol-row">
+                <button onClick={() => setSheetId(r.p.id)} className="flex w-full items-start gap-3 p-3 text-left">
+                  <div className="mt-1 flex shrink-0 items-center justify-center" style={{ color: 'var(--text-3)' }}>
+                    {isNasal(r.p) ? <Wind size={16} /> : <Syringe size={16} />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="min-w-0 flex-1 truncate text-sm font-bold leading-tight">{displayName(r.p)}</p>
+                      <DoseSparkline peptide={r.p} />
+                    </div>
+                    <p className="truncate text-xs font-semibold tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
+                      {r.needsSetup
+                        ? 'no dose set yet'
+                        : `${formatDose(r.dose, r.p.ladder?.unit)} · ${FREQ_LABELS[r.p.frequency] || r.p.frequency} · ${r.p.slot || 'AM'}`}
+                    </p>
+                    {(r.position || r.nextDue) && (
+                      <p className="truncate text-xs font-bold tabular-nums leading-tight" style={{ color: 'var(--text)' }} data-testid="protocol-position">
+                        {[r.position, r.nextDue ? (r.nextDue === t ? 'due today' : `next ${prettyDate(r.nextDue)}`) : null].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    {r.ten?.tenure && (
+                      <p className="truncate text-xs font-bold tabular-nums leading-tight" data-testid="protocol-tenure"
+                        style={{ color: r.atCeiling ? 'var(--text)' : 'var(--text-2)' }}>
+                        {r.ten.tenure.running
+                          ? (r.ten.tenure.currentDays === 0 ? 'started today' : `${r.ten.tenure.currentWords} on`)
+                          : `stopped · ${r.ten.tenure.lifetimeWords} lifetime`}
+                        {r.ten.tenure.runCount > 1 && ` · ${r.ten.tenure.runCount} runs`}
+                        {r.atCeiling && ' · at ceiling'}
+                      </p>
+                    )}
+                    {r.status && (
+                      <p className="truncate text-xs font-bold tabular-nums leading-tight" data-testid="protocol-cycle"
+                        style={{ color: r.status.on ? 'var(--text-2)' : 'var(--text-3)' }}>
+                        {r.status.words}
+                      </p>
+                    )}
+                    <p className="truncate text-xs font-medium tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
+                      {daysWords(r.p)} · {isNasal(r.p) ? 'Nasal' : (r.p.route || 'SubQ')}
+                    </p>
+                    <p className="mt-1 flex items-center gap-1 truncate text-xs font-bold leading-tight"
+                      style={{ color: r.unlinked ? 'var(--warn)' : r.runway?.low ? 'var(--warn)' : 'var(--text-2)' }}>
+                      {r.unlinked
+                        ? <><AlertTriangle size={10} /> not in stock, still scheduled</>
+                        : <><Package size={10} /> {r.runway && isFinite(r.runway.days) ? `${durationWords(r.runway.days)} left` : `${r.sealed} sealed`}</>}
+                    </p>
+                    <DosePrice peptide={r.p} />
+                  </div>
+                  <ChevronRight size={16} className="mt-1 shrink-0" style={{ color: 'var(--text-2)' }} />
+                </button>
+                {group.id !== 'archived' && !r.needsSetup && (
+                  <div className="flex gap-2 px-3 pb-3">
+                    {group.id === 'active'
+                      ? <button onClick={() => showPause(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="protocol-pause">Pause</button>
+                      : <button onClick={() => showRestart(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} data-testid="protocol-restart">Restart</button>}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </section>
         ))}
       </div>
 
@@ -295,9 +320,8 @@ export default function ProtocolTab({ goTo }) {
       )}
 
       <p className="px-1 pb-1 text-xs font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
-        This screen shows; it never edits. Tap any compound for its reference data, your own history and
-        your notes, dose and schedule are changed in Build / rebuild, so there is only ever one version
-        of the truth.
+        Tap any compound for its reference data, your own history and notes. Dose and schedule are changed
+        in Build / rebuild; Pause and Restart change only when it runs.
       </p>
 
       <CompoundSheet open={!!sheetId} compoundId={sheetId} onClose={() => setSheetId(null)} goTo={goTo} />

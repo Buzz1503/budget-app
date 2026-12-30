@@ -31,6 +31,7 @@ struct DosesScreen: View {
     @EnvironmentObject private var store: WatchStore
     @State private var bounce = 0
     @State private var asNeeded = false
+    @State private var logElse = false
 
     var body: some View {
         TimelineView(.everyMinute) { ctx in
@@ -38,6 +39,7 @@ struct DosesScreen: View {
         }
         .containerBackground(WatchBG.doses, for: .navigation)
         .navigationDestination(isPresented: $asNeeded) { AsNeededScreen() }
+        .navigationDestination(isPresented: $logElse) { LogElseScreen() }
         .onChange(of: WatchHome.doseScreen(store.snapshot, now: Date())?.allLogged ?? false) { _, done in
             if done { bounce += 1 }
         }
@@ -76,6 +78,7 @@ struct DosesScreen: View {
                                       withAnimation(.snappy) { store.skip(row) }
                                   })
                 asNeededRow
+                logElseRow
                     .padding(.bottom, PepitoTheme.Space.s40)
             }
             .navigationTitle(screen.slot.title)
@@ -101,9 +104,19 @@ struct DosesScreen: View {
             ScrollView {
                 WatchAllLoggedContent(next: WatchHome.doseScreen(store.snapshot, now: now)?.next, bounce: bounce)
                 asNeededRow
+                logElseRow
             }
             .navigationTitle("Doses")
         }
+    }
+
+    /// Anything else in the stack, any day: suggested and recent, logged as Just this once.
+    private var logElseRow: some View {
+        Button { logElse = true } label: {
+            Label("Log something else", systemImage: "plus").lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .buttonStyle(WatchSecondaryButtonStyle())
+        .padding(.top, PepitoTheme.Space.s8)
     }
 
     @ViewBuilder
@@ -113,6 +126,48 @@ struct DosesScreen: View {
             WatchAsNeededRow(items: items) { asNeeded = true }
                 .padding(.top, PepitoTheme.Space.s8)
         }
+    }
+}
+
+/// Log something else: suggested and recent items (no search on the Watch).
+struct LogElseScreen: View {
+    @EnvironmentObject private var store: WatchStore
+    @State private var picked: Snapshot.LogElse.Entry?
+
+    var body: some View {
+        ScrollView {
+            WatchLogElseListContent(entries: store.snapshot?.logElse?.watchList ?? []) { picked = $0 }
+        }
+        .navigationTitle("Log")
+        .containerBackground(WatchBG.doses, for: .navigation)
+        .navigationDestination(item: $picked) { e in LogElseDoseScreen(entry: e) }
+    }
+}
+
+/// The dose with the Digital Crown, then Log (or Just this dose / Make this my new dose).
+/// Queued as Just this once; works offline through the outbox.
+struct LogElseDoseScreen: View {
+    let entry: Snapshot.LogElse.Entry
+    @EnvironmentObject private var store: WatchStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var crown: Double = 0
+
+    var body: some View {
+        let step = max(entry.step ?? ((entry.dose ?? 1) / 10), 0.001)
+        let dose: Double? = entry.dose == nil ? nil : max(step, (crown / step).rounded() * step)
+        ScrollView {
+            WatchLogElseDoseContent(entry: entry, dose: dose) { choice in
+                WKInterfaceDevice.current().play(.success)
+                store.send(.logExtra(entry, dose: choice == nil ? nil : dose, doseChoice: choice, source: .watch))
+                dismiss()
+            }
+        }
+        .focusable(entry.dose != nil)
+        .digitalCrownRotation($crown, from: step, through: max((entry.dose ?? 1) * 4, step * 40), by: step,
+                              sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .navigationTitle(entry.name)
+        .containerBackground(WatchBG.doses, for: .navigation)
+        .onAppear { crown = entry.dose ?? 0 }
     }
 }
 

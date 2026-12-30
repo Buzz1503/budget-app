@@ -180,12 +180,17 @@ export function cycleEvents(compound, toStr) {
   const on = compound.cycleOnDays
   const len = on + compound.cycleOffDays
   const out = []
-  for (let k = 0; k < 4000; k++) {
-    const stretch = addDaysStr(compound.startDate, k * len)
-    if (stretch > toStr) break
-    if (k > 0) out.push({ id: `cycle-on-${compound.id}-${stretch}`, date: stretch, kind: 'restart', label: 'Cycle on', cycle: true, estimated: false })
-    const rest = addDaysStr(stretch, on)
-    if (rest <= toStr) out.push({ id: `cycle-off-${compound.id}-${rest}`, date: rest, kind: 'stop', label: 'Cycle off', cycle: true, estimated: false })
-  }
+  // each restart (cycleAnchors) begins a new run of stretches; a run ends where the next restart starts
+  const anchors = [compound.startDate, ...(compound.cycleAnchors || []).filter((a) => a > compound.startDate)].sort()
+  anchors.forEach((from, i) => {
+    const until = i + 1 < anchors.length ? anchors[i + 1] : null
+    for (let k = 0; k < 4000; k++) {
+      const stretch = addDaysStr(from, k * len)
+      if (stretch > toStr || (until && stretch >= until)) break
+      if (k > 0 || i > 0) out.push({ id: `cycle-on-${compound.id}-${stretch}`, date: stretch, kind: 'restart', label: i > 0 && k === 0 ? 'Restarted' : 'Cycle on', cycle: true, estimated: false })
+      const rest = addDaysStr(stretch, on)
+      if (rest <= toStr && (!until || rest < until)) out.push({ id: `cycle-off-${compound.id}-${rest}`, date: rest, kind: 'stop', label: 'Cycle off', cycle: true, estimated: false })
+    }
+  })
   return out
 }

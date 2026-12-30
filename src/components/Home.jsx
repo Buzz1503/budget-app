@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, Suspense } from 'react'
 import { markInteractive } from '../lib/coldStart'
 import { HEALTH_BUILD, HomeHealthCard } from '../health/ui'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, Syringe, X, ShieldCheck, Layers, Bell, Zap, SkipForward, Undo2, MoreHorizontal, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding } from 'lucide-react'
+import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, Syringe, X, ShieldCheck, Layers, Bell, Zap, SkipForward, Undo2, MoreHorizontal, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding, Plus } from 'lucide-react'
 import useStore, { todayStr } from '../store/useStore'
 import { currentRung, stepUpDue, addDaysStr, prettyDate } from '../lib/schedule'
 import { slotOf, currentSlot } from '../lib/daily'
@@ -35,6 +35,8 @@ import { FormIcon } from './SupplementsTab'
 
 const spring = { type: 'spring', stiffness: 260, damping: 22 }
 import AsNeededRow from './sleep/AsNeededRow'
+import { useLogSheet } from '../lib/nav'
+import { RestingCard } from './log/RestingSheets'
 import AsNeededSheet from './sleep/AsNeededSheet'
 
 export default function Home({ goTo }) {
@@ -413,7 +415,7 @@ export default function Home({ goTo }) {
             skipReason={skipFor(skips, p.id, t)?.reason}
             onSkip={() => setSkipping({ kind: 'peptide', ids: [p.id], name: p.name })}
             onUnskip={() => unskipToday(p.id)}
-            onChangeDose={() => setDosing(p.id)}
+            onChangeDose={() => useLogSheet.getState().show(`p:${p.id}`)}
             canPush={canPushOn(p, { pushes, loggedIds: loggedToday, skippedIds, dateStr: t })}
             pushedFrom={pushedLabel(pushes, p.id, t)}
             onPush={() => {
@@ -449,11 +451,13 @@ export default function Home({ goTo }) {
       {/* the last row of the slot: as-needed items, never due and never missed */}
       <AsNeededRow slot={slot} onOpen={() => setAmountSheet({ kind: 'asNeeded', slot })} />
 
-      {offCycle.length > 0 && (
-        <p className="px-1 text-xs font-medium" style={{ color: 'var(--text-3)' }} data-testid="off-cycle-line">
-          {offCycleLine(offCycle, displayName)}
-        </p>
-      )}
+      {/* anything else in the stack, any day: off days, resting, paused, extras */}
+      <button onClick={() => useLogSheet.getState().show()} className="card flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-semibold" data-testid="log-something-else">
+        <Plus size={16} style={{ color: 'var(--text-2)' }} /> Log something else
+      </button>
+
+      {/* resting and paused compounds, each with Restart (was the off-cycle line) */}
+      <RestingCard />
 
       {/* Below the cards, not above them: the individual doses are the job,
           and combining them is a shortcut offered once you can see what there
@@ -1220,6 +1224,10 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
               )}
               <MenuAction icon={SlidersHorizontal} label="Change dose" testid="change-dose"
                 onClick={() => { setMenu(false); onChangeDose?.() }} />
+              {!done && (
+                <MenuAction icon={Pause} label="Pause" testid="pause-peptide"
+                  onClick={() => { setMenu(false); useLogSheet.getState().showPause(p.id) }} />
+              )}
               <MenuAction icon={Info} label="About" testid="open-compound-sheet"
                 onClick={() => { setMenu(false); onOpenSheet?.(p.id) }} />
             </div>

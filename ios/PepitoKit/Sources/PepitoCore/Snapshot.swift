@@ -25,6 +25,58 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var stock: Stock?
     /// Sleep Lab: as-needed items with their last amounts, the overnight recording switch. Absent before it.
     public var sleep: Sleep?
+    /// "Log something else": suggested and recent items in any state for the Watch, everything for Siri. Absent before it.
+    public var logElse: LogElse?
+
+    public struct LogElse: Codable, Equatable, Sendable {
+        public var suggested: [Entry]
+        public var recent: [Entry]
+        public var all: [Entry]?
+
+        public struct Entry: Codable, Equatable, Sendable, Identifiable, Hashable {
+            public var refId: String
+            /// peptide, supplement or asNeeded
+            public var kind: String
+            public var name: String
+            /// "6 mg, 60 units"
+            public var line: String
+            /// "Off day · 5 on 2 off", "Resting since 3 Nov", "Already logged 7:40 am"
+            public var chip: String?
+            public var dose: Double?
+            public var unit: String?
+            /// the Crown's step, in the dose unit
+            public var step: Double?
+            /// syringe units for one of the dose unit (dose × unitsPer = units)
+            public var unitsPer: Double?
+            public var resting: Bool?
+            public var id: String { "\(kind):\(refId)" }
+
+            public init(refId: String, kind: String, name: String, line: String, chip: String? = nil, dose: Double? = nil, unit: String? = nil,
+                        step: Double? = nil, unitsPer: Double? = nil, resting: Bool? = nil) {
+                self.refId = refId; self.kind = kind; self.name = name; self.line = line; self.chip = chip
+                self.dose = dose; self.unit = unit; self.step = step; self.unitsPer = unitsPer; self.resting = resting
+            }
+        }
+
+        public init(suggested: [Entry] = [], recent: [Entry] = [], all: [Entry]? = nil) {
+            self.suggested = suggested; self.recent = recent; self.all = all
+        }
+
+        /// Suggested first, then recent, each item once.
+        public var watchList: [Entry] {
+            var seen = Set<String>()
+            return (suggested + recent).filter { seen.insert($0.id).inserted }
+        }
+
+        /// "Log MOTS-c": the item whose name (or a part of it) matches, peptides first.
+        public func find(_ name: String) -> Entry? {
+            let q = name.lowercased().filter { $0.isLetter || $0.isNumber }
+            guard !q.isEmpty else { return nil }
+            let list = (all ?? watchList).sorted { ($0.kind == "peptide" ? 0 : 1) < ($1.kind == "peptide" ? 0 : 1) }
+            let key = { (e: Entry) in e.name.lowercased().filter { $0.isLetter || $0.isNumber } }
+            return list.first { key($0) == q } ?? list.first { key($0).hasPrefix(q) } ?? list.first { key($0).contains(q) }
+        }
+    }
 
     public struct Sleep: Codable, Equatable, Sendable {
         public var asNeeded: [AsNeeded]

@@ -763,6 +763,32 @@ await step('Good nights vs bad nights, outlier nights: exclude and restore', asy
   await noOverflow('Sleep Lab')
 })
 
+await step('Log something else: search, an off-day log with Make today day 1, pause and restart', async () => {
+  await tab('Today')
+  await page.click('[data-testid="log-something-else"]')
+  await seen('[data-testid="log-any-all"]')
+  await page.fill('[data-testid="log-any-search"]', 'kpv')
+  await page.click('[data-key="p:kpv"]')
+  await seen('[data-testid="log-any-confirm"]')
+  if (await page.locator('[data-testid="schedule-choice-reanchor"]').count()) {
+    await page.click('[data-testid="schedule-choice-reanchor"]')
+    if (!/^Next 7 days: /.test(await page.textContent('[data-testid="schedule-preview"]'))) throw new Error('no preview')
+  }
+  await page.click('[data-testid="log-any-submit"]')
+  await page.waitForTimeout(500)
+  if (!/^KPV logged/.test(await page.textContent('[data-testid="toast"]'))) throw new Error('no toast')
+  // pause one from its row menu, then restart it from the resting card
+  await page.locator('[data-testid="row-overflow"]').first().click()
+  await page.click('[data-testid="pause-peptide"]')
+  await page.click('[data-testid="pause-go"]')
+  await seen('[data-testid="resting-row"][data-kind="paused"]')
+  await page.locator('[data-testid="resting-restart"]').first().click()
+  await seen('[data-testid="restart-preview"]')
+  await page.click('[data-testid="restart-go"]')
+  await page.waitForTimeout(400)
+  await noOverflow('Today with the log sheets')
+})
+
 await step('Sauna settings: switching off "Show sauna on Home" removes the row', async () => {
   await go.sauna()
   await page.click('[data-testid="sauna-settings-open"]')

@@ -68,6 +68,18 @@ public extension Snapshot {
             dropPrompt(kind: "morning", date: date)
         case .restlessness, .watchStatus, .saunaRating, .sleepMode:
             break
+        case .logExtra:
+            // a due item ticks at once; anything else shows as logged on the list straight away
+            setStatus(refIds: refs, kind: kind, date: date, to: .logged)
+            if let id = p.refId, let le = logElse {
+                func mark(_ list: [LogElse.Entry]) -> [LogElse.Entry] {
+                    list.map { e in var e = e; if e.refId == id { e.chip = "Logged just now" }; return e }
+                }
+                logElse = LogElse(suggested: mark(le.suggested), recent: mark(le.recent), all: le.all.map(mark))
+            }
+        case .restartCompound:
+            // the phone writes the new plan; until then nothing else changes here
+            break
         case .snoozeDose, .vialChange, .snoozeOrder:
             // nothing on screen changes until the phone applies it and writes the snapshot again
             break

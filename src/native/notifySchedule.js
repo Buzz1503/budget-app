@@ -28,6 +28,7 @@ import { addDaysStr } from '../lib/schedule'
 import { dayPlan, slotRows, localDate, DEFAULT_SLOT_TIMES, REMIND_ON } from './snapshot'
 import { openReactions, dueForCheck } from '../lib/reactionCourse'
 import { restartsOn, restartWords } from '../lib/due'
+import { restFinishedOn } from '../lib/logAnything'
 import { displayName } from '../lib/naming'
 import { promptsFor } from '../sleep/prompts'
 import { tookItem } from './sleepSection'
@@ -148,6 +149,26 @@ export function buildSchedule(state, { now = new Date(), verdictOf = null, watch
         threadId: 'pepito.restart',
         timeSensitive: false,
         payload: { kind: 'restart', date: next, route: 'protocol' },
+      })
+    }
+  }
+
+  // a planned rest ends: one notification that day, at the morning reminder time
+  if (onPhone && ns.restarts) {
+    for (let i = 0; i < SCHEDULE_DAYS; i++) {
+      const date = addDaysStr(today, i)
+      const names = (state.peptides || []).filter((p) => !p.archived && restFinishedOn(p, date)).map((p) => displayName(p))
+      const fire = at(date, ns.amTime || DEFAULT_SLOT_TIMES.AM || '08:00')
+      if (!names.length || !later(fire)) continue
+      out.push({
+        id: `${ID_PREFIX}restfinished.${date}`,
+        title: 'Rest finished',
+        body: `${names.join(', ')} ${names.length > 1 ? 'have' : 'has'} finished the planned rest. Restart in Pepito+.`,
+        fireAt: fire.toISOString(),
+        category: 'RESTART',
+        threadId: 'pepito.restart',
+        timeSensitive: false,
+        payload: { kind: 'rest-finished', date, route: 'today' },
       })
     }
   }

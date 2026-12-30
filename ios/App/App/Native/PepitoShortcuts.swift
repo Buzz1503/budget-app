@@ -30,6 +30,16 @@ struct PepitoShortcuts: AppShortcutsProvider {
             shortTitle: "Log a dose",
             systemImageName: "syringe")
         AppShortcut(
+            intent: LogStackItemIntent(),
+            phrases: ["Log \(\.$item) in \(.applicationName)", "Take \(\.$item) in \(.applicationName)"],
+            shortTitle: "Log something",
+            systemImageName: "plus.circle")
+        AppShortcut(
+            intent: RestartStackItemIntent(),
+            phrases: ["Restart \(\.$item) in \(.applicationName)"],
+            shortTitle: "Restart",
+            systemImageName: "arrow.counterclockwise")
+        AppShortcut(
             intent: SkipDoseIntent(),
             phrases: ["Skip a dose in \(.applicationName)"],
             shortTitle: "Skip a dose",

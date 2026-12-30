@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { format, parseISO } from 'date-fns'
-import { ChevronDown, ChevronRight, Droplet, Dumbbell, Flame } from 'lucide-react'
+import { ChevronDown, ChevronRight, Droplet, Dumbbell, Flame, RotateCcw } from 'lucide-react'
 import useStore from '../store/useStore'
 import { monthSummary } from '../lib/calendarView'
 import { useHealthLink } from '../lib/healthLink'
@@ -27,8 +27,9 @@ export const DOT_META = {
   skipped: { label: 'Skipped', tone: 'var(--warn)' },
   pushed: { label: 'Pushed', tone: 'var(--info)' },
   paused: { label: 'Paused', tone: 'var(--text-3)' },
+  extra: { label: 'Extra', tone: 'var(--text-2)' },
 }
-const DOT_ORDER = ['missed', 'logged', 'skipped', 'pushed', 'paused']
+const DOT_ORDER = ['missed', 'logged', 'skipped', 'pushed', 'extra', 'paused']
 const MAX_DOTS = 4
 
 /** The dots one day earns, worst first, capped so a busy day still fits. */
@@ -40,6 +41,7 @@ export function dotsFor(day) {
     skipped: day.skipped || 0,
     pushed: day.pushedOff || 0,
     paused: day.paused || 0,
+    extra: day.extra || 0,
   }
   const present = DOT_ORDER.filter((k) => counts[k] > 0)
   const dots = present.slice(0, MAX_DOTS).map((k) => ({ kind: k, count: counts[k] }))
@@ -213,8 +215,9 @@ function DayCell({ day: d, muted, onOpen }) {
       </span>
 
       {/* not doses, so deliberately not dots, they sit in the corner instead */}
-      {(hasBlood || hasWorkout || hasSauna) && (
+      {(hasBlood || hasWorkout || hasSauna || d.restarted) && (
         <span className="absolute right-0.5 top-0.5 flex gap-px">
+          {d.restarted && <RotateCcw size={8} data-testid="day-restart-marker" style={{ color: 'var(--text-3)' }} />}
           {hasWorkout && <Dumbbell size={8} data-testid="day-workout-marker" style={{ color: 'var(--text-3)' }} />}
           {hasSauna && <Flame size={8} data-testid="day-sauna-marker" style={{ color: 'var(--text-3)' }} />}
           {hasBlood && <Droplet size={8} data-testid="day-blood" style={{ color: 'var(--info)' }} />}

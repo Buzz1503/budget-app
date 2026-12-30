@@ -202,7 +202,7 @@ export default function HistoryTab() {
                     <p key={it.logId} className="text-xs font-semibold">
                       {it.name}
                       <span className="font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>
-                        {' '}· {formatDose(it.doseValue, it.unit)}{it.insulinUnits ? ` · ${it.insulinUnits} u` : ''}
+                        {' '}· {formatDose(it.doseValue, it.unit)}{it.insulinUnits ? ` · ${it.insulinUnits} u` : ''}{it.extra ? ' · Extra' : ''}
                       </span>
                     </p>
                   ))}
