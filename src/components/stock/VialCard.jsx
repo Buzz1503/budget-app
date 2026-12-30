@@ -206,6 +206,7 @@ export function StockCard({ row: r, onDetails }) {
                 : 'No open vial'}
             {' · '}<RollingNumber value={strip.total} testid="sealed-count" /> sealed
             {r.needsMixing ? ' · not mixed yet' : ''}
+            {r.expiry?.showUseBy && !expired ? <> · <span style={{ color: 'var(--warn)' }} data-testid="stock-use-by">{r.expiry.useBy}</span></> : null}
           </span>
           <span className="flex items-center text-[13px] font-semibold" style={{ color: 'var(--text-2)' }}>Details <ChevronRight size={14} /></span>
         </button>

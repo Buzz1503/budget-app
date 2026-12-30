@@ -374,6 +374,8 @@ await step('2c · both are in the PM group on Home, applied rather than taken', 
   if (await pm.count()) { await pm.first().click(); await page.waitForTimeout(500) }
   const group = page.locator('[data-testid="take-group"]')
   if (!(await group.count())) throw new Error('no Take group in the PM slot')
+  // supplements sit collapsed in one row: open it
+  if (!(await group.locator('[data-testid="take-row"]').count())) { await group.locator('[data-testid="supplements-toggle"]').click(); await page.waitForTimeout(500) }
   const rows = await group.locator('[data-testid="take-row"]').allInnerTexts()
   const mine = rows.filter((r) => /Minoxidil|Tretinoin/.test(r))
   // tonight's are already logged by the backfill, so the rows show done

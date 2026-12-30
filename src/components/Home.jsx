@@ -532,12 +532,12 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
       : [
         { label: 'Log', icon: Check, onSelect: onLog, testid: 'ctx-log' },
         { label: 'Log on body', icon: PersonStanding, onSelect: onLogOnBody, testid: 'ctx-log-body', hidden: nasal },
-        { label: 'Skip', icon: SkipForward, onSelect: onSkipWhy, testid: 'ctx-skip' },
-        { label: 'Change dose', icon: SlidersHorizontal, onSelect: onChangeDose, testid: 'ctx-dose' },
-        { label: 'Push to tomorrow', icon: CalendarArrowDown, onSelect: onPush, testid: 'ctx-push', hidden: !canPush },
+        { label: 'Skip', icon: SkipForward, onSelect: onSkipWhy, testid: 'skip-peptide' },
+        { label: 'Change dose', icon: SlidersHorizontal, onSelect: onChangeDose, testid: 'change-dose' },
+        { label: 'Push to tomorrow', icon: CalendarArrowDown, onSelect: onPush, testid: 'push-peptide', hidden: !canPush },
         { label: selected ? 'Remove from co-draw' : 'Log together', icon: Layers, onSelect: onToggleSelect, testid: 'row-codraw', hidden: nasal || p.alwaysSeparate },
         { label: 'Open vial', icon: Beaker, onSelect: onOpenVial, testid: 'ctx-vial' },
-        { label: 'View history', icon: History, onSelect: onHistory, testid: 'ctx-history' },
+        { label: 'View history', icon: History, onSelect: onHistory, testid: 'open-compound-sheet' },
         { label: 'Pause', icon: Pause, onSelect: () => useLogSheet.getState().showPause(p.id), testid: 'pause-peptide' },
       ]
 
@@ -578,7 +578,7 @@ function DoseRow({ peptide: p, index = 0, done, titration, skipped, skipReason, 
             onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (done ? onTapLogged : onLog)() } }}
             role="button" tabIndex={0} data-testid="log-row" data-done={done ? 'true' : undefined}
             className={`relative flex min-w-0 cursor-pointer items-center gap-3 p-4 text-left ${beckon ? 'beckon' : ''}`}
-            aria-label={done ? `${p.name} logged, tap for Undo, Change time, Change dose` : `Log ${p.name}`}>
+            aria-label={done ? `${p.name} logged` : `Log ${p.name}`} title={done ? "Tap for Undo, Change time or Change dose" : undefined}>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold leading-tight">{name}{p.blend && <span className="ml-1.5 text-[12px] font-semibold" style={{ color: 'var(--text-3)' }}>blend</span>}</span>
               <span className="mt-0.5 flex items-baseline gap-2">
