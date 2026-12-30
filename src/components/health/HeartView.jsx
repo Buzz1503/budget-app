@@ -12,6 +12,7 @@ import useHeart from './useHeart'
 import SwitchScreen from './SwitchScreen'
 import { HeartSummaryText } from './HeartSummary'
 import { ridgeWithCI } from '../../sleep/analysis/stats'
+import { expandBlendLogs } from '../../lib/blends'
 import {
   changeWindows, sinceDose, sinceDoseAnswer, isWeekly, contextLine, adjustedPeriods, switchCandidates, historyCoverage,
   inRanges, HEART_INFO, HEART, shortDate, rhrVsReference, isGlp1,
@@ -312,7 +313,9 @@ function SinceBars({ r, metric, weekly, name }) {
 }
 
 function SinceDose({ h }) {
-  const doseLogs = useStore((s) => s.doseLogs)
+  const rawLogs = useStore((s) => s.doseLogs)
+  // a blend dose counts for each part too
+  const doseLogs = useMemo(() => expandBlendLogs(rawLogs), [rawLogs])
   // injected compounds with doses logged, GLP-1 class first
   const injected = useMemo(() => {
     const count = new Map()

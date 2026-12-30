@@ -49,10 +49,10 @@ State is one persisted Zustand store, `src/store/useStore.js`; pure logic lives 
 ## Compounds and stock
 - `isDue(compound, date, { pushes, pauses })` (`src/lib/due.js`) is the only answer to "owed on a date"; Home omits pauses.
   Rests are not missed; pushes never land in a rest; stock walks day by day (`runOutWalk.js`); restarts via `restartDose`, `rungOn`.
-- Log anything (`src/lib/logAnything.js`, `components/log`, store `logAnything`): any item any day; off-schedule = `extra`, Restart adds
-  `cycleAnchors` (`cycleStart`, history kept), Make today day 1 moves `scheduleWeekdays`; Watch/Siri queue `logExtra`, `restartCompound`.
-- One open vial each; what is left is never stored: `remainingMg` = total less doses since `activatedAt` plus adjustments. `vials.js`
-  is the authority (`vialChangeNeeded`, `changeVial`, `forecastRunOut`, `stockRows`); order by = run-out minus 14 days; `components/stock`.
+- Log anything (`logAnything.js`, `components/log`): off-schedule = `extra`; Restart adds `cycleAnchors`; Watch/Siri `logExtra`, `restartCompound`.
+- Blends (`src/lib/blends.js`, `BlendBuilder.jsx`): `peptide.blend` (mine/pre, versioned recipe), stock maths on total mg, logs carry `parts`
+  (`expandBlendLogs`), batches via `mixBlendBatch`. `onProtocol: false` = stock only, never due. Stocktakes `src/lib/stocktake.js`, undoable.
+- One open vial each; left = total less doses since `activatedAt` plus adjustments (`remainingMg`). `vials.js` is the authority (`stockRows`).
 ## Photos and tape
 - Photos (`PhotosSection.jsx`, `components/photos`): resized before storing (`src/lib/photoImage.js`, 2000 px, 0.85, 480 px thumb).
   Adjust stores `align` { scale, x, y, rotation } on the photo (`src/lib/photoAlign.ts`), never edits the image; compare and grid draw

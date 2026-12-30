@@ -287,6 +287,9 @@ const weeksOrDays = (n) => (n % 7 === 0 ? `${n / 7} ${n / 7 === 1 ? 'week' : 'we
 
 // --------------------------------------------------------------- protocol
 
+/** A vendor's pre-mixed blend by its name: "BPC-157 + TB-500", "CJC-1295 no DAC + Ipamorelin". */
+export const isPreBlendName = (name) => /[A-Za-z0-9)]\s*\+\s*[A-Za-z0-9(]/.test(String(name || ''))
+
 /** Where a compound is today: "Day 3 of 5 on", "Rest day 12 of 28", "Day 40 of 56 on", or null for an ongoing daily. */
 export function positionWords(p, date, { pauses = [] } = {}) {
   if (needsProtocolSetup(p)) return null
@@ -323,9 +326,15 @@ export function nextDue(p, from, { pushes = [], pauses = [] } = {}, limit = 120)
 
 /** Protocol groups: Active, Resting, Paused, Archived, each with its position and next due date. */
 export function protocolGroups(peptides = [], date, { pushes = [], pauses = [], doseLogs = [] } = {}) {
-  const groups = { active: [], resting: [], paused: [], archived: [] }
+  const groups = { active: [], resting: [], paused: [], blends: [], stock: [], archived: [] }
   for (const p of peptides) {
     if (p.archived) { groups.archived.push({ peptide: p, position: null, nextDue: null }); continue }
+    // blends (made here or a vendor's pre-blend) together under Blends, whatever their state
+    if (p.blend || isPreBlendName(p.name)) {
+      groups.blends.push({ peptide: p, position: p.onProtocol === false ? 'Not on your protocol' : positionWords(p, date, { pauses }), nextDue: needsProtocolSetup(p) ? null : nextDue(p, date, { pushes, pauses }) })
+      continue
+    }
+    if (p.onProtocol === false) { groups.stock.push({ peptide: p, position: 'Stock only', nextDue: null }); continue }
     const loggedToday = doseLogs.some((l) => l.peptideId === p.id && l.date === date)
     const row = { peptide: p, position: positionWords(p, date, { pauses }), nextDue: needsProtocolSetup(p) ? null : nextDue(p, loggedToday ? addDaysStr(date, 1) : date, { pushes, pauses }) }
     const pause = pauseOn(pauses, p.id, date)

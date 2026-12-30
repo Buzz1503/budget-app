@@ -8,6 +8,7 @@ import { nightFeatures } from '../../sleep/features'
 import { autoContext } from '../../sleep/autoContext'
 import { outlierReasons } from '../../sleep/outliers'
 import { doseSegments } from '../../health/heart'
+import { expandBlendLogs } from '../../lib/blends'
 import { spo2Night } from '../../sleep/oxygen'
 import { buildRows } from '../../sleep/analysis/dataset'
 import { detectEvents, calibrate, truthOf } from '../../sleep/nightmares'
@@ -36,6 +37,8 @@ export default function useSleepLab() {
   })))
 
   return useMemo(() => {
+    // a blend dose counts for each of its parts as well as the blend
+    const doseLogs = expandBlendLogs(s.doseLogs || [])
     const nights = [...model.nightBy.values()]
     // only the chosen sleep source feeds the analysis; a fallback night is shown, never analysed
     const chosen = nights.filter((n) => !(n.fallback || n.excluded))
@@ -44,7 +47,7 @@ export default function useSleepLab() {
       tz, nights: chosen,
       asNeededItems: s.asNeededItems, asNeededLogs: s.asNeededLogs,
       supplements: s.supplements, supplementLogs: s.supplementLogs,
-      doseLogs: s.doseLogs, compounds: compounds.map((c) => ({ id: c.id, name: c.name })),
+      doseLogs, compounds: compounds.map((c) => ({ id: c.id, name: c.name })),
       habitLogs: s.habitLogs, habits: s.habits, eveningDetails: s.eveningDetails,
       workouts: model.sessions.map((w) => ({ start: w.start, end: w.end, energyKcal: w.energyKcal })),
       load: model.load,
@@ -65,7 +68,7 @@ export default function useSleepLab() {
       sauna: (s.saunaSessions || []).map((x) => ({ date: x.date, end: x.endedAt ?? (x.startedAt ?? (tz.startOfDay(x.date) + clockMin(x.start) * 60000)) + (x.lengthMin || 0) * 60000 })),
       wristTemp: model.series.temp || new Map(),
       weather: s.weatherNights || {},
-      doses: (s.doseLogs || []).map((l) => ({ compoundId: l.peptideId, t: l.loggedAt && !l.backfilled ? Date.parse(l.loggedAt) : Date.parse(`${l.date}T12:00:00`) })).filter((d) => Number.isFinite(d.t)),
+      doses: doseLogs.map((l) => ({ compoundId: l.peptideId, t: l.loggedAt && !l.backfilled ? Date.parse(l.loggedAt) : Date.parse(`${l.date}T12:00:00`) })).filter((d) => Number.isFinite(d.t)),
       doseLevel: (id, date) => segs.get(id)?.find((g) => date >= g.from && date <= g.to)?.dose ?? null,
       compounds: compounds.map((c) => ({ id: c.id, name: c.name })),
       wakeReasons: s.wakeReasons,

@@ -8,9 +8,10 @@ import CompoundSheet from './CompoundSheet'
 import { currentRung, cycleInfo, prettyDate } from '../lib/schedule'
 import { cycleStatus } from '../lib/due'
 import { protocolGroups } from '../lib/logAnything'
+import { blendLabel, isMyBlend, summaryLine } from '../lib/blends'
 import { useLogSheet } from '../lib/nav'
 
-const PROTOCOL_GROUPS = [{ id: 'active', label: 'Active' }, { id: 'resting', label: 'Resting' }, { id: 'paused', label: 'Paused' }, { id: 'archived', label: 'Archived' }]
+const PROTOCOL_GROUPS = [{ id: 'active', label: 'Active' }, { id: 'resting', label: 'Resting' }, { id: 'paused', label: 'Paused' }, { id: 'blends', label: 'Blends' }, { id: 'stock', label: 'Stock only' }, { id: 'archived', label: 'Archived' }]
 import { formatDose, isNasal } from '../lib/calc'
 import { stackCost, money } from '../lib/cost'
 import { scheduledWeekdaySet, WEEKDAYS, needsProtocolSetup } from '../lib/daily'
@@ -83,6 +84,9 @@ export default function ProtocolTab({ goTo }) {
   const [sort, setSort] = useState('name')
   const showPause = useLogSheet((s) => s.showPause)
   const showRestart = useLogSheet((s) => s.showRestart)
+  const showBlend = useLogSheet((s) => s.showBlend)
+  const setOnProtocol = useStore((s) => s.setOnProtocol)
+  const mixBlendBatch = useStore((s) => s.mixBlendBatch)
 
   const rows = useMemo(() => {
     const list = peptides.map((p) => {
@@ -177,6 +181,11 @@ export default function ProtocolTab({ goTo }) {
         </span>
       </div>
 
+      <button onClick={() => showBlend('new')} data-testid="protocol-make-blend"
+        className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }}>
+        <Plus size={14} /> Make a blend
+      </button>
+
       <div className="flex gap-2">
         <button onClick={() => goTo?.('wizard')} data-testid="protocol-build"
           className="btn-primary flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-xs font-black">
@@ -244,6 +253,7 @@ export default function ProtocolTab({ goTo }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="min-w-0 flex-1 truncate text-sm font-bold leading-tight">{displayName(r.p)}</p>
+                      {blendLabel(r.p) && <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="blend-label">{blendLabel(r.p)}</span>}
                       <DoseSparkline peptide={r.p} />
                     </div>
                     <p className="truncate text-xs font-semibold tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
@@ -251,6 +261,7 @@ export default function ProtocolTab({ goTo }) {
                         ? 'no dose set yet'
                         : `${formatDose(r.dose, r.p.ladder?.unit)} · ${FREQ_LABELS[r.p.frequency] || r.p.frequency} · ${r.p.slot || 'AM'}`}
                     </p>
+                    {isMyBlend(r.p) && <p className="text-xs font-semibold tabular-nums leading-snug" style={{ color: 'var(--text-2)' }} data-testid="blend-summary-row">{summaryLine(r.p.blend)}</p>}
                     {(r.position || r.nextDue) && (
                       <p className="truncate text-xs font-bold tabular-nums leading-tight" style={{ color: 'var(--text)' }} data-testid="protocol-position">
                         {[r.position, r.nextDue ? (r.nextDue === t ? 'due today' : `next ${prettyDate(r.nextDue)}`) : null].filter(Boolean).join(' · ')}
@@ -285,7 +296,16 @@ export default function ProtocolTab({ goTo }) {
                   </div>
                   <ChevronRight size={16} className="mt-1 shrink-0" style={{ color: 'var(--text-2)' }} />
                 </button>
-                {group.id !== 'archived' && !r.needsSetup && (
+                {(group.id === 'blends' || group.id === 'stock') && (
+                  <div className="flex flex-wrap gap-2 px-3 pb-3">
+                    {r.p.onProtocol === false
+                      ? <button onClick={() => setOnProtocol(r.p.id, true)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} data-testid="protocol-add">Add to protocol</button>
+                      : <button onClick={() => showPause(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="protocol-pause">Pause</button>}
+                    {isMyBlend(r.p) && <button onClick={() => mixBlendBatch(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} data-testid="blend-mix">Mix a new batch</button>}
+                    {isMyBlend(r.p) && <button onClick={() => showBlend(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="blend-edit">Edit</button>}
+                  </div>
+                )}
+                {group.id !== 'archived' && group.id !== 'blends' && group.id !== 'stock' && !r.needsSetup && (
                   <div className="flex gap-2 px-3 pb-3">
                     {group.id === 'active'
                       ? <button onClick={() => showPause(r.p.id)} className="rounded-full px-3 py-1.5 text-xs font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="protocol-pause">Pause</button>

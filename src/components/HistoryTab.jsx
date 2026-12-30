@@ -202,7 +202,7 @@ export default function HistoryTab() {
                     <p key={it.logId} className="text-xs font-semibold">
                       {it.name}
                       <span className="font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>
-                        {' '}· {formatDose(it.doseValue, it.unit)}{it.insulinUnits ? ` · ${it.insulinUnits} u` : ''}{it.extra ? ' · Extra' : ''}
+                        {' '}· {formatDose(it.doseValue, it.unit)}{it.insulinUnits ? ` · ${it.insulinUnits} u` : ''}{it.extra ? ' · Extra' : ''}{it.parts?.length ? ` · ${it.parts.map((x) => `${x.mg < 1 ? `${Math.round(x.mg * 1000)} mcg` : `${Math.round(x.mg * 100) / 100} mg`} ${x.name}`).join(' + ')}` : ''}
                       </span>
                     </p>
                   ))}
