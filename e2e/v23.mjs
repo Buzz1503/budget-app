@@ -17,7 +17,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const waitText = async (re, timeout = 20000) => {
   const start = Date.now()
@@ -30,8 +30,8 @@ const waitText = async (re, timeout = 20000) => {
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const modal = () => page.locator('div.fixed.inset-0.z-50 > div.card')
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await page.click(`nav button:has-text("${label}")`)
   await page.waitForTimeout(500)
@@ -48,6 +48,14 @@ const stockRoom = async () => {
   if (await t.count()) { await t.click(); await page.waitForTimeout(500) }
 }
 const groupFor = (name) => page.locator('[data-testid="stock-group"]').filter({ hasText: name }).first()
+// what is left in a compound's open vial is worked out from the log: the total less every dose since it was opened
+const leftMg = (st, id) => {
+  const o = st.openVials?.[id]
+  if (!o || !o.vialMg) return 0
+  const mg = (l) => (l.unit === 'mcg' ? l.doseValue / 1000 : l.unit === 'g' ? l.doseValue * 1000 : l.doseValue)
+  const drawn = st.doseLogs.filter((l) => l.peptideId === id && l.movedStock !== false && (!o.activatedAt || String(l.loggedAt || l.date) >= o.activatedAt)).reduce((n, l) => n + mg(l), 0)
+  return o.vialMg - drawn + (o.adjustments || []).reduce((n, a) => n + a.mg, 0)
+}
 const wizard = () => modal()
 const openWizard = async () => {
   await nav('More')
@@ -145,14 +153,13 @@ await step('deleting a stock batch leaves the protocol and history intact', asyn
   const logsBefore = before.doseLogs.length
 
   await stockRoom()
-  const group = groupFor('TB-500')
-  await group.locator('button').first().click()
+  await groupFor('TB-500').click()
   await page.waitForTimeout(600)
-  await group.locator('[data-testid="batch-row"]').first().locator('button[aria-label^="Delete the"]').click()
+  await page.locator('[data-testid="vial-sheet"] [data-testid="batch-row"]').first().locator('button[aria-label^="Delete the"]').click()
   await page.waitForTimeout(500)
   const warn = await page.locator('[data-testid="confirm-delete-batch"]').textContent()
   if (!/protocol and your logged doses are untouched/i.test(warn.replace(/\s+/g, ' '))) {
-    throw new Error(`the confirm does not say what survives — got: ${warn.replace(/\s+/g, ' ').slice(0, 160)}`)
+    throw new Error(`the confirm does not say what survives, got: ${warn.replace(/\s+/g, ' ').slice(0, 160)}`)
   }
   await page.click('[data-testid="confirm-delete-batch-yes"]')
   await page.waitForTimeout(700)
@@ -161,6 +168,7 @@ await step('deleting a stock batch leaves the protocol and history intact', asyn
   if (after.vials.some((v) => v.peptideId === 'tb500')) throw new Error('the batch was not deleted')
   if (after.peptides.length !== peptidesBefore) throw new Error('deleting stock changed the protocol')
   if (after.doseLogs.length !== logsBefore) throw new Error('deleting stock changed the history')
+  await closeModal()
 })
 
 // =================================== 2 · Build/rebuild manages the whole protocol
@@ -212,7 +220,7 @@ await step('a compound I only own can be added to my protocol from stock', async
   await wizard().locator('[data-testid="manage-add"]').click()
   await page.waitForTimeout(600)
   const first = await wizard().locator('[data-testid="wizard-list"] > button').first().textContent()
-  if (!/in my stock/.test(first)) throw new Error(`what I own should sort first — got: ${first.slice(0, 80)}`)
+  if (!/in my stock/.test(first)) throw new Error(`what I own should sort first, got: ${first.slice(0, 80)}`)
 
   await wizard().locator('input[placeholder*="Search"]').fill('Thymosin Beta-4')
   await page.waitForTimeout(500)
@@ -338,7 +346,7 @@ await step('a past dose can be corrected, and the correction moves the vial', as
   await page.click('[data-testid="sheet-tab-history"]')
   await page.waitForTimeout(500)
 
-  const beforeMg = (await state()).openVials.selank?.remainingMg
+  const beforeMg = leftMg(await state(), 'selank')
   await page.locator('[data-testid="history-edit"]').first().click()
   await page.waitForTimeout(500)
   await page.fill('input[aria-label="Dose value"]', '900')
@@ -350,7 +358,9 @@ await step('a past dose can be corrected, and the correction moves the vial', as
   const edited = st.doseLogs.filter((l) => l.peptideId === 'selank').find((l) => l.doseValue === 900)
   if (!edited) throw new Error('the dose was not corrected')
   if (!edited.edited) throw new Error('the log does not record that it was edited')
-  if (st.openVials.selank?.remainingMg === beforeMg) throw new Error('the vial did not move with the correction')
+  // what is left is worked out from the log: a correction to a dose from before the vial was opened has nothing to move
+  const predates = st.openVials.selank?.activatedAt && String(edited.loggedAt || edited.date) < st.openVials.selank.activatedAt
+  if (!predates && leftMg(st, 'selank') === beforeMg) throw new Error('the vial did not move with the correction')
   await closeModal()
 })
 
@@ -363,7 +373,7 @@ await step('a past dose can be deleted, and the drug goes back in the vial', asy
 
   const before = await state()
   const beforeCount = before.doseLogs.length
-  const beforeMg = before.openVials.selank?.remainingMg ?? 0
+  const beforeMg = leftMg(before, 'selank')
 
   await page.locator('[data-testid="history-edit"]').first().click()
   await page.waitForTimeout(500)
@@ -375,7 +385,8 @@ await step('a past dose can be deleted, and the drug goes back in the vial', asy
 
   const st = await state()
   if (st.doseLogs.length !== beforeCount - 1) throw new Error('the dose was not deleted')
-  if ((st.openVials.selank?.remainingMg ?? 0) <= beforeMg) throw new Error('the drug did not go back in the vial')
+  const deletedBeforeOpen = before.openVials.selank?.activatedAt && !st.doseLogs.length === false && before.doseLogs.find((l) => !st.doseLogs.some((x) => x.id === l.id)) && String(before.doseLogs.find((l) => !st.doseLogs.some((x) => x.id === l.id)).loggedAt || '') < before.openVials.selank.activatedAt
+  if (!deletedBeforeOpen && leftMg(st, 'selank') <= beforeMg) throw new Error('the drug did not go back in the vial')
   await closeModal()
 })
 
@@ -387,7 +398,7 @@ await step('the protocol overview lists everything and exports', async () => {
   const st = await state()
   if (rows !== st.peptides.length) throw new Error(`${rows} rows for ${st.peptides.length} compounds`)
   const body = await page.textContent('main')
-  for (const want of [/cycle|ongoing/i, /SubQ|Nasal|IM/]) {
+  for (const want of [/cycle|ongoing|On, day|Off, back/i, /SubQ|Nasal|IM/]) {
     if (!want.test(body)) throw new Error(`the overview is missing ${want}`)
   }
   const dl = page.waitForEvent('download', { timeout: 15000 })
@@ -431,6 +442,7 @@ await step('nothing overflows horizontally at 390px on the new screens', async (
     ['more', 'Stock'], ['more', 'History & adherence'],
   ]) {
     if (how === 'nav') await nav(label); else await more(label)
+    await page.waitForTimeout(700) // let the page transition settle before measuring
     const over = await page.evaluate(() =>
       document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
     if (over) bad.push(label)

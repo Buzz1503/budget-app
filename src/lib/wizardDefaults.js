@@ -23,7 +23,7 @@ export function seedProtocolFor(id) {
   return SEED_BY_ID.get(id) || null
 }
 
-const RANGE = /(\d+(?:\.\d+)?)\s*(?:-|–|—|\s+to\s+)\s*(\d+(?:\.\d+)?)\s*(mcg|mg)\b/i
+const RANGE = /(\d+(?:\.\d+)?)\s*(?:-|–|–|\s+to\s+)\s*(\d+(?:\.\d+)?)\s*(mcg|mg)\b/i
 // a range quoted for a route this app doesn't inject is not a starting point
 const OTHER_ROUTE = /\b(oral|orally|iv\b|intravenous|infusion|topical|cosmetic|per compounding|ml per day)\b/i
 
@@ -237,6 +237,7 @@ export function entryFromPeptide(peptide) {
     scheduleWeekdays: peptide.scheduleWeekdays ? [...peptide.scheduleWeekdays] : undefined,
     cycleOnDays: peptide.cycleOnDays || 0,
     cycleOffDays: peptide.cycleOffDays || 0,
+    restartDose: peptide.restartDose,
     startDate: peptide.startDate,
     stockVials: 0,
     usdPerVial: referenceUsdPerVial(peptide),
@@ -271,6 +272,7 @@ export function toPeptide(entry, startDate) {
     cycleText: entry.cycleText || '',
   }
   if (entry.scheduleWeekdays?.length) out.scheduleWeekdays = [...entry.scheduleWeekdays]
+  if (entry.restartDose === 'resume' || entry.restartDose === 'floor') out.restartDose = entry.restartDose
   if (entry.intranasalCapable) out.intranasalCapable = true
   if (entry.vehicle) out.vehicle = entry.vehicle
   if (entry.preparation) out.preparation = entry.preparation

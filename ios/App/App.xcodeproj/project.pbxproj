@@ -7,19 +7,150 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00E89D171D1B642853E624C3 /* ActionSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66373078718C7DB9F556DE0B /* ActionSink.swift */; };
+		0887431949B324D8BC8B6947 /* PepitoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8425A56BD017F81E60295FC /* PepitoWatchApp.swift */; };
+		0AD77541C749107305A4B3E0 /* RestlessRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15FF2F9B0C13452A3D6FC35E /* RestlessRecorder.swift */; };
+		1C38E069A4BF31FD548F33CF /* PepitoNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = AADDA7C85DEE44D2D5AC63D8 /* PepitoNotifications.swift */; };
+		1F065EC80FCEE9EF60C84554 /* PepitoWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC75703CCD009C1806348BD2 /* PepitoWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		21795FF331F9FBBF72BEEAFA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A4A9084B105F8B9B70B31355 /* Assets.xcassets */; };
+		28B2DA2409565050FE09FC52 /* SleepSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D27F5826A50186F06FF06C /* SleepSounds.swift */; };
+		28D251405FE079A7018FEAF6 /* PepitoShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F9FB1366CE96896188FD218 /* PepitoShortcuts.swift */; };
+		2BD6D66CB6ED74942A13CD94 /* NotificationHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C6266E72ABDEC7D85FDB3B /* NotificationHandler.swift */; };
+		2F0E4FD5B35076BC77A0C67E /* PepitoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2DD9BBAB3F7C0DBEFD3EDB1C /* PepitoCore */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		314EE0AC87AEE31EF100A85D /* PepitoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2C9C7905FC17B982B580E97D /* PepitoCore */; };
+		3402EE120DB307C73AF7B0DC /* PepitoCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C8B27231E9B75885B1B834 /* PepitoCore */; };
+		39CEB95FC481335FDDC74964 /* PepitoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2DC6A7A5CB5B276442D98457 /* PepitoCore */; };
+		403C40421655826C11D63A04 /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992FEC1CC2BA6E671A6F0DA1 /* WatchStore.swift */; };
+		40CB774DBCA5BF42391F658D /* SleepSoundsIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434AD2C6CFAE0F952965B9FF /* SleepSoundsIntents.swift */; };
+		492A601B88D78F923EBF2651 /* PepitoFilesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9820238C32C53DF0D36630FB /* PepitoFilesPlugin.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
+		4FBC143E42426AD425200D8D /* LateUseMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67174F79EF2EC5CBD5F5C67 /* LateUseMonitor.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		6E299F9EC7910B52BD13E725 /* PepitoWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C111B3E7F043D0895E03329 /* PepitoWidgets.swift */; };
+		707FFC6BD3344C5A2CC99EAC /* SaunaWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA32A6878651502297B4B82 /* SaunaWorkoutManager.swift */; };
+		78D37890AE4E63E2FD27E594 /* PepitoBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6394D0645D8B463A8FF282 /* PepitoBridgePlugin.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		996E84AA92D03905FB90ECF0 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 373BC1DF8EEF445A4E090C10 /* Screens.swift */; };
+		A583A85466FF90ABF87C1B70 /* PepitoSleepPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F99A1F5235C851292909F3B /* PepitoSleepPlugin.swift */; };
+		A71A8656F55957BC20737679 /* PepitoTheme in Frameworks */ = {isa = PBXBuildFile; productRef = BBACCC3492B660754A0477D6 /* PepitoTheme */; };
+		AABA47D98615973E71E1EF5F /* PepitoWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 202ECB8AE37F82E351266247 /* PepitoWidgetsBundle.swift */; };
+		ABE206095CE18AC38B8D8B51 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C5411A4D9CA0A63E92A289 /* WatchLink.swift */; };
+		AF87BD94A26E261BB56E4105 /* PepitoWatchUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0D71EEFBC40051092ECD823E /* PepitoWatchUI */; };
+		B26E5636BAF0BDDCAD8A721A /* PepitoTheme in Frameworks */ = {isa = PBXBuildFile; productRef = A0C4BAF20E6F1B3D7B84D6F8 /* PepitoTheme */; };
+		B8403927E4215FB28F705AC4 /* PepitoWidgetUI in Frameworks */ = {isa = PBXBuildFile; productRef = A3BAC7AA09523144A20534A7 /* PepitoWidgetUI */; };
+		B97238CB9EF6F77018392763 /* RestlessStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9B745A82852AB81E17BD4E /* RestlessStart.swift */; };
+		BE909DCA4C63E5B2F386672F /* PepitoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 68D237DAFA212DE0CB9D5E6F /* PepitoCore */; };
+		C4AF5CEB0EE1E80D817310B3 /* SaunaActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 844E7276129F99CB5BC4ED68 /* SaunaActivityController.swift */; };
+		C86BD73D49CA3816587E5407 /* SaunaEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35F07B17BA63A3452BFA7636 /* SaunaEffects.swift */; };
+		CF2C84EC1FE69C2BF8C20758 /* PepitoTheme in Frameworks */ = {isa = PBXBuildFile; productRef = 764A188D33E84CBAB6549EEB /* PepitoTheme */; };
+		D2EA6E23EAB7A591612C04F6 /* PepitoNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = AADDA7C85DEE44D2D5AC63D8 /* PepitoNotifications.swift */; };
+		D5BADF58D19032A89452AD17 /* PepitoWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 520577E40705BD53FC0BE727 /* PepitoWatchWidgets.swift */; };
+		D5ECF92714DF9DC006B65A59 /* PepitoBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 114C025FF4ADBD74FC267F71 /* PepitoBridgeViewController.swift */; };
+		D9A1ED9B2ED21D3084340D74 /* PepitoWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6D22FC654EA8DD404E6AA366 /* PepitoWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		DD289C33866B224F0604F9E6 /* PepitoWatchUI in Frameworks */ = {isa = PBXBuildFile; productRef = BF0CED577E10762D1A4BA891 /* PepitoWatchUI */; };
+		DEA2F587E99CCAC5A919C7A9 /* RestlessStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9B745A82852AB81E17BD4E /* RestlessStart.swift */; };
+		E3674D9501A4C71DE811ACD6 /* LateUse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DD43BC9C69ED998863334B2 /* LateUse.swift */; };
+		E8A72BDB46E67CB2D9C3C486 /* WatchIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F484EF5109C1C873B1A5E7A /* WatchIntents.swift */; };
+		EB20940FEBFCED29511E8D79 /* ActionSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66373078718C7DB9F556DE0B /* ActionSink.swift */; };
+		EB95D99B9D0BDE8E22026A05 /* SnapshotProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC77BD76276AED58CA3F6A8 /* SnapshotProvider.swift */; };
+		F27653A76C9ED077CD18C6B1 /* PepitoTheme in Frameworks */ = {isa = PBXBuildFile; productRef = 964FEE07FD396C302D917567 /* PepitoTheme */; };
+		F4F6C1A578AF702E209DFD35 /* PepitoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0339A2B88EFDB5A6C9C13838 /* PepitoWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		F5DF983BFCB5450B30ECC33E /* PepitoIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7EC1EBE5C2A0F6B5C03412 /* PepitoIntents.swift */; };
+		F687B35A2337270014DA3321 /* SaunaEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1576FB7A69B18D0458615CDE /* SaunaEffects.swift */; };
+		F7A3236C2B0D2BC85CCDF738 /* PepitoIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7EC1EBE5C2A0F6B5C03412 /* PepitoIntents.swift */; };
+		F84373A514DD34D4C11251C6 /* PepitoBridgePlugin+Lock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DDDAD64C778128FCC00B88A /* PepitoBridgePlugin+Lock.swift */; };
+		FC3EB4479D33F2F8F02F9339 /* PepitoLateUse.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DE4C3A854E4693F9B9442DA0 /* PepitoLateUse.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		1452811E962A2347EDF9F346 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 37AC60B757CDA5553491C366;
+			remoteInfo = PepitoLateUse;
+		};
+		1AC625C42274BB096BAF35C5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ED28837C287EE0B50B43A1AC;
+			remoteInfo = PepitoWatchWidgets;
+		};
+		7F5E94FF983646925434EC7E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ED2D4733BBDDF8DDAFFBDF98;
+			remoteInfo = PepitoWatch;
+		};
+		DD6565AFDE080BFEFA88CEA4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ED373F92CC933BE99C41EBAF;
+			remoteInfo = PepitoWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		233FE4CCC9B57BA9E7B15202 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D9A1ED9B2ED21D3084340D74 /* PepitoWatchWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		71DF2D46F0AD69EF9E5A6FA5 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				F4F6C1A578AF702E209DFD35 /* PepitoWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9094809F75FE5243E36F29B5 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1F065EC80FCEE9EF60C84554 /* PepitoWidgets.appex in Embed Foundation Extensions */,
+				FC3EB4479D33F2F8F02F9339 /* PepitoLateUse.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0339A2B88EFDB5A6C9C13838 /* PepitoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PepitoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		114C025FF4ADBD74FC267F71 /* PepitoBridgeViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoBridgeViewController.swift; sourceTree = "<group>"; };
+		1576FB7A69B18D0458615CDE /* SaunaEffects.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SaunaEffects.swift; sourceTree = "<group>"; };
+		15FF2F9B0C13452A3D6FC35E /* RestlessRecorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestlessRecorder.swift; sourceTree = "<group>"; };
+		1F99A1F5235C851292909F3B /* PepitoSleepPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoSleepPlugin.swift; sourceTree = "<group>"; };
+		202ECB8AE37F82E351266247 /* PepitoWidgetsBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoWidgetsBundle.swift; sourceTree = "<group>"; };
+		2AC77BD76276AED58CA3F6A8 /* SnapshotProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SnapshotProvider.swift; sourceTree = "<group>"; };
+		2DD43BC9C69ED998863334B2 /* LateUse.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LateUse.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		35F07B17BA63A3452BFA7636 /* SaunaEffects.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SaunaEffects.swift; sourceTree = "<group>"; };
+		373BC1DF8EEF445A4E090C10 /* Screens.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
+		434AD2C6CFAE0F952965B9FF /* SleepSoundsIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepSoundsIntents.swift; sourceTree = "<group>"; };
+		4B6394D0645D8B463A8FF282 /* PepitoBridgePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoBridgePlugin.swift; sourceTree = "<group>"; };
+		4F9FB1366CE96896188FD218 /* PepitoShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoShortcuts.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -28,28 +159,142 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		520577E40705BD53FC0BE727 /* PepitoWatchWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoWatchWidgets.swift; sourceTree = "<group>"; };
+		66373078718C7DB9F556DE0B /* ActionSink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActionSink.swift; sourceTree = "<group>"; };
+		6D22FC654EA8DD404E6AA366 /* PepitoWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PepitoWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6DDDAD64C778128FCC00B88A /* PepitoBridgePlugin+Lock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "PepitoBridgePlugin+Lock.swift"; sourceTree = "<group>"; };
+		7C111B3E7F043D0895E03329 /* PepitoWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoWidgets.swift; sourceTree = "<group>"; };
+		844E7276129F99CB5BC4ED68 /* SaunaActivityController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SaunaActivityController.swift; sourceTree = "<group>"; };
+		88C6266E72ABDEC7D85FDB3B /* NotificationHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationHandler.swift; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		9820238C32C53DF0D36630FB /* PepitoFilesPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoFilesPlugin.swift; sourceTree = "<group>"; };
+		992FEC1CC2BA6E671A6F0DA1 /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
+		9F484EF5109C1C873B1A5E7A /* WatchIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchIntents.swift; sourceTree = "<group>"; };
+		A4A9084B105F8B9B70B31355 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AADDA7C85DEE44D2D5AC63D8 /* PepitoNotifications.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoNotifications.swift; sourceTree = "<group>"; };
+		ADA32A6878651502297B4B82 /* SaunaWorkoutManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SaunaWorkoutManager.swift; sourceTree = "<group>"; };
+		B3C5411A4D9CA0A63E92A289 /* WatchLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		B67174F79EF2EC5CBD5F5C67 /* LateUseMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LateUseMonitor.swift; sourceTree = "<group>"; };
+		BC75703CCD009C1806348BD2 /* PepitoWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PepitoWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD9B745A82852AB81E17BD4E /* RestlessStart.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestlessStart.swift; sourceTree = "<group>"; };
+		D4D27F5826A50186F06FF06C /* SleepSounds.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepSounds.swift; sourceTree = "<group>"; };
+		DE4C3A854E4693F9B9442DA0 /* PepitoLateUse.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PepitoLateUse.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E8425A56BD017F81E60295FC /* PepitoWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoWatchApp.swift; sourceTree = "<group>"; };
+		FA7EC1EBE5C2A0F6B5C03412 /* PepitoIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoIntents.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		1B6D0A189CF74546DC7FCBAF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BE909DCA4C63E5B2F386672F /* PepitoCore in Frameworks */,
+				A71A8656F55957BC20737679 /* PepitoTheme in Frameworks */,
+				B8403927E4215FB28F705AC4 /* PepitoWidgetUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		361C9B56633CF73D093B1319 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				39CEB95FC481335FDDC74964 /* PepitoCore in Frameworks */,
+				F27653A76C9ED077CD18C6B1 /* PepitoTheme in Frameworks */,
+				AF87BD94A26E261BB56E4105 /* PepitoWatchUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		46C2D6B8517CA73B6E16ED46 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				314EE0AC87AEE31EF100A85D /* PepitoCore in Frameworks */,
+				CF2C84EC1FE69C2BF8C20758 /* PepitoTheme in Frameworks */,
+				DD289C33866B224F0604F9E6 /* PepitoWatchUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				2F0E4FD5B35076BC77A0C67E /* PepitoCore in Frameworks */,
+				B26E5636BAF0BDDCAD8A721A /* PepitoTheme in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		915A632A7B993E8C40B0D969 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3402EE120DB307C73AF7B0DC /* PepitoCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		26B40415528BDB5E947865F7 /* PepitoWatch */ = {
+			isa = PBXGroup;
+			children = (
+				E8425A56BD017F81E60295FC /* PepitoWatchApp.swift */,
+				ADA32A6878651502297B4B82 /* SaunaWorkoutManager.swift */,
+				9F484EF5109C1C873B1A5E7A /* WatchIntents.swift */,
+				992FEC1CC2BA6E671A6F0DA1 /* WatchStore.swift */,
+				A4A9084B105F8B9B70B31355 /* Assets.xcassets */,
+				373BC1DF8EEF445A4E090C10 /* Screens.swift */,
+				15FF2F9B0C13452A3D6FC35E /* RestlessRecorder.swift */,
+			);
+			name = PepitoWatch;
+			path = ../PepitoWatch;
+			sourceTree = "<group>";
+		};
+		3A6D2B7D0B8C74AEE07F810C /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				4B6394D0645D8B463A8FF282 /* PepitoBridgePlugin.swift */,
+				114C025FF4ADBD74FC267F71 /* PepitoBridgeViewController.swift */,
+				B3C5411A4D9CA0A63E92A289 /* WatchLink.swift */,
+				88C6266E72ABDEC7D85FDB3B /* NotificationHandler.swift */,
+				35F07B17BA63A3452BFA7636 /* SaunaEffects.swift */,
+				844E7276129F99CB5BC4ED68 /* SaunaActivityController.swift */,
+				4F9FB1366CE96896188FD218 /* PepitoShortcuts.swift */,
+				6DDDAD64C778128FCC00B88A /* PepitoBridgePlugin+Lock.swift */,
+				2DD43BC9C69ED998863334B2 /* LateUse.swift */,
+				1F99A1F5235C851292909F3B /* PepitoSleepPlugin.swift */,
+				D4D27F5826A50186F06FF06C /* SleepSounds.swift */,
+				434AD2C6CFAE0F952965B9FF /* SleepSoundsIntents.swift */,
+				9820238C32C53DF0D36630FB /* PepitoFilesPlugin.swift */,
+			);
+			name = Native;
+			path = Native;
+			sourceTree = "<group>";
+		};
+		46EC0BB26524A8F2DD172F0E /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				66373078718C7DB9F556DE0B /* ActionSink.swift */,
+				AADDA7C85DEE44D2D5AC63D8 /* PepitoNotifications.swift */,
+				FA7EC1EBE5C2A0F6B5C03412 /* PepitoIntents.swift */,
+			);
+			name = Shared;
+			path = ../Shared;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				46EC0BB26524A8F2DD172F0E /* Shared */,
+				515BD90E12F0A741BE6664F4 /* PepitoWidgets */,
+				26B40415528BDB5E947865F7 /* PepitoWatch */,
+				8765B326E5C8D38759146C1E /* PepitoWatchWidgets */,
+				CA6395D6AD98789EF12C24A4 /* PepitoLateUse */,
+				E17141D70962B85C2831FA9B /* WatchShared */,
 			);
 			sourceTree = "<group>";
 		};
@@ -57,6 +302,10 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				BC75703CCD009C1806348BD2 /* PepitoWidgets.appex */,
+				0339A2B88EFDB5A6C9C13838 /* PepitoWatch.app */,
+				6D22FC654EA8DD404E6AA366 /* PepitoWatchWidgets.appex */,
+				DE4C3A854E4693F9B9442DA0 /* PepitoLateUse.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,13 +322,73 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				3A6D2B7D0B8C74AEE07F810C /* Native */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		515BD90E12F0A741BE6664F4 /* PepitoWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				202ECB8AE37F82E351266247 /* PepitoWidgetsBundle.swift */,
+				1576FB7A69B18D0458615CDE /* SaunaEffects.swift */,
+				2AC77BD76276AED58CA3F6A8 /* SnapshotProvider.swift */,
+				7C111B3E7F043D0895E03329 /* PepitoWidgets.swift */,
+			);
+			name = PepitoWidgets;
+			path = ../PepitoWidgets;
+			sourceTree = "<group>";
+		};
+		8765B326E5C8D38759146C1E /* PepitoWatchWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				520577E40705BD53FC0BE727 /* PepitoWatchWidgets.swift */,
+			);
+			name = PepitoWatchWidgets;
+			path = ../PepitoWatchWidgets;
+			sourceTree = "<group>";
+		};
+		CA6395D6AD98789EF12C24A4 /* PepitoLateUse */ = {
+			isa = PBXGroup;
+			children = (
+				B67174F79EF2EC5CBD5F5C67 /* LateUseMonitor.swift */,
+			);
+			name = PepitoLateUse;
+			path = ../PepitoLateUse;
+			sourceTree = "<group>";
+		};
+		E17141D70962B85C2831FA9B /* WatchShared */ = {
+			isa = PBXGroup;
+			children = (
+				CD9B745A82852AB81E17BD4E /* RestlessStart.swift */,
+			);
+			name = WatchShared;
+			path = ../WatchShared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		37AC60B757CDA5553491C366 /* PepitoLateUse */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F780660E24D57D9874545061 /* Build configuration list for PBXNativeTarget "PepitoLateUse" */;
+			buildPhases = (
+				9EC6283F1D768A754B0230B9 /* Sources */,
+				915A632A7B993E8C40B0D969 /* Frameworks */,
+				0B1DCC51036AF67965225E3F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PepitoLateUse;
+			packageProductDependencies = (
+				E5C8B27231E9B75885B1B834 /* PepitoCore */,
+			);
+			productName = PepitoLateUse;
+			productReference = DE4C3A854E4693F9B9442DA0 /* PepitoLateUse.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -87,18 +396,93 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				9094809F75FE5243E36F29B5 /* Embed Foundation Extensions */,
+				71DF2D46F0AD69EF9E5A6FA5 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				67936737242B1232D9DE312E /* PBXTargetDependency */,
+				EBB66FBB9C71F316B15FBE0C /* PBXTargetDependency */,
+				FECB0E9639BE36B68FE853FF /* PBXTargetDependency */,
+			);
+			name = App;
+			packageProductDependencies = (
+				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				2DD9BBAB3F7C0DBEFD3EDB1C /* PepitoCore */,
+				A0C4BAF20E6F1B3D7B84D6F8 /* PepitoTheme */,
+			);
+			productName = App;
+			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ED28837C287EE0B50B43A1AC /* PepitoWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 36F2ECED71388878E271C4AD /* Build configuration list for PBXNativeTarget "PepitoWatchWidgets" */;
+			buildPhases = (
+				37D5E34FD1C5B8F964EB8080 /* Sources */,
+				361C9B56633CF73D093B1319 /* Frameworks */,
+				C9BEDA94A2D6ABCB161DC078 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = App;
+			name = PepitoWatchWidgets;
 			packageProductDependencies = (
-				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				2DC6A7A5CB5B276442D98457 /* PepitoCore */,
+				964FEE07FD396C302D917567 /* PepitoTheme */,
+				0D71EEFBC40051092ECD823E /* PepitoWatchUI */,
 			);
-			productName = App;
-			productReference = 504EC3041FED79650016851F /* App.app */;
+			productName = PepitoWatchWidgets;
+			productReference = 6D22FC654EA8DD404E6AA366 /* PepitoWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		ED2D4733BBDDF8DDAFFBDF98 /* PepitoWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9D938FADAA6D5C8714AD2570 /* Build configuration list for PBXNativeTarget "PepitoWatch" */;
+			buildPhases = (
+				39BEE4BDBCA9F5B6098EEAA0 /* Sources */,
+				46C2D6B8517CA73B6E16ED46 /* Frameworks */,
+				DD0A6ED5075C77FC7268B7CB /* Resources */,
+				233FE4CCC9B57BA9E7B15202 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				85F7BF2431A098D3B0ECDF28 /* PBXTargetDependency */,
+			);
+			name = PepitoWatch;
+			packageProductDependencies = (
+				2C9C7905FC17B982B580E97D /* PepitoCore */,
+				764A188D33E84CBAB6549EEB /* PepitoTheme */,
+				BF0CED577E10762D1A4BA891 /* PepitoWatchUI */,
+			);
+			productName = PepitoWatch;
+			productReference = 0339A2B88EFDB5A6C9C13838 /* PepitoWatch.app */;
 			productType = "com.apple.product-type.application";
+		};
+		ED373F92CC933BE99C41EBAF /* PepitoWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 09B1A2C74785D9B68518909A /* Build configuration list for PBXNativeTarget "PepitoWidgets" */;
+			buildPhases = (
+				CB35DB0504A857CD2204FF7C /* Sources */,
+				1B6D0A189CF74546DC7FCBAF /* Frameworks */,
+				4B57FD34025F90EFCA372D06 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PepitoWidgets;
+			packageProductDependencies = (
+				68D237DAFA212DE0CB9D5E6F /* PepitoCore */,
+				BBACCC3492B660754A0477D6 /* PepitoTheme */,
+				A3BAC7AA09523144A20534A7 /* PepitoWidgetUI */,
+			);
+			productName = PepitoWidgets;
+			productReference = BC75703CCD009C1806348BD2 /* PepitoWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -127,17 +511,36 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				ED373F92CC933BE99C41EBAF /* PepitoWidgets */,
+				ED2D4733BBDDF8DDAFFBDF98 /* PepitoWatch */,
+				ED28837C287EE0B50B43A1AC /* PepitoWatchWidgets */,
+				37AC60B757CDA5553491C366 /* PepitoLateUse */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0B1DCC51036AF67965225E3F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4B57FD34025F90EFCA372D06 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -151,19 +554,122 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C9BEDA94A2D6ABCB161DC078 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD0A6ED5075C77FC7268B7CB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				21795FF331F9FBBF72BEEAFA /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		37D5E34FD1C5B8F964EB8080 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5BADF58D19032A89452AD17 /* PepitoWatchWidgets.swift in Sources */,
+				DEA2F587E99CCAC5A919C7A9 /* RestlessStart.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		39BEE4BDBCA9F5B6098EEAA0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0887431949B324D8BC8B6947 /* PepitoWatchApp.swift in Sources */,
+				707FFC6BD3344C5A2CC99EAC /* SaunaWorkoutManager.swift in Sources */,
+				E8A72BDB46E67CB2D9C3C486 /* WatchIntents.swift in Sources */,
+				403C40421655826C11D63A04 /* WatchStore.swift in Sources */,
+				996E84AA92D03905FB90ECF0 /* Screens.swift in Sources */,
+				0AD77541C749107305A4B3E0 /* RestlessRecorder.swift in Sources */,
+				B97238CB9EF6F77018392763 /* RestlessStart.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				78D37890AE4E63E2FD27E594 /* PepitoBridgePlugin.swift in Sources */,
+				D5ECF92714DF9DC006B65A59 /* PepitoBridgeViewController.swift in Sources */,
+				ABE206095CE18AC38B8D8B51 /* WatchLink.swift in Sources */,
+				00E89D171D1B642853E624C3 /* ActionSink.swift in Sources */,
+				2BD6D66CB6ED74942A13CD94 /* NotificationHandler.swift in Sources */,
+				D2EA6E23EAB7A591612C04F6 /* PepitoNotifications.swift in Sources */,
+				C86BD73D49CA3816587E5407 /* SaunaEffects.swift in Sources */,
+				F7A3236C2B0D2BC85CCDF738 /* PepitoIntents.swift in Sources */,
+				C4AF5CEB0EE1E80D817310B3 /* SaunaActivityController.swift in Sources */,
+				28D251405FE079A7018FEAF6 /* PepitoShortcuts.swift in Sources */,
+				F84373A514DD34D4C11251C6 /* PepitoBridgePlugin+Lock.swift in Sources */,
+				E3674D9501A4C71DE811ACD6 /* LateUse.swift in Sources */,
+				A583A85466FF90ABF87C1B70 /* PepitoSleepPlugin.swift in Sources */,
+				28B2DA2409565050FE09FC52 /* SleepSounds.swift in Sources */,
+				40CB774DBCA5BF42391F658D /* SleepSoundsIntents.swift in Sources */,
+				492A601B88D78F923EBF2651 /* PepitoFilesPlugin.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9EC6283F1D768A754B0230B9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4FBC143E42426AD425200D8D /* LateUseMonitor.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB35DB0504A857CD2204FF7C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AABA47D98615973E71E1EF5F /* PepitoWidgetsBundle.swift in Sources */,
+				F687B35A2337270014DA3321 /* SaunaEffects.swift in Sources */,
+				EB95D99B9D0BDE8E22026A05 /* SnapshotProvider.swift in Sources */,
+				EB20940FEBFCED29511E8D79 /* ActionSink.swift in Sources */,
+				F5DF983BFCB5450B30ECC33E /* PepitoIntents.swift in Sources */,
+				1C38E069A4BF31FD548F33CF /* PepitoNotifications.swift in Sources */,
+				6E299F9EC7910B52BD13E725 /* PepitoWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		67936737242B1232D9DE312E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PepitoWidgets;
+			target = ED373F92CC933BE99C41EBAF /* PepitoWidgets */;
+			targetProxy = DD6565AFDE080BFEFA88CEA4 /* PBXContainerItemProxy */;
+		};
+		85F7BF2431A098D3B0ECDF28 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PepitoWatchWidgets;
+			target = ED28837C287EE0B50B43A1AC /* PepitoWatchWidgets */;
+			targetProxy = 1AC625C42274BB096BAF35C5 /* PBXContainerItemProxy */;
+		};
+		EBB66FBB9C71F316B15FBE0C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PepitoWatch;
+			target = ED2D4733BBDDF8DDAFFBDF98 /* PepitoWatch */;
+			targetProxy = 7F5E94FF983646925434EC7E /* PBXContainerItemProxy */;
+		};
+		FECB0E9639BE36B68FE853FF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PepitoLateUse;
+			target = 37AC60B757CDA5553491C366 /* PepitoLateUse */;
+			targetProxy = 1452811E962A2347EDF9F346 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -185,6 +691,173 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		01471A47D039832B4E7490BF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWidgets/PepitoWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0E461182AD6275750C92CCAF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWatch/PepitoWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		1E2A72A5EE1859E202F707A0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWatch/PepitoWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		20CA54EE3CB712261C8FBD44 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWatchWidgets/PepitoWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		25C7E2AD7ED903C3B556D12F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWidgets/PepitoWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		27F99F78F06C6F1714475EB4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoLateUse/PepitoLateUse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoLateUse/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.lateuse;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -234,7 +907,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -285,7 +958,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -301,9 +974,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -324,9 +997,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -340,9 +1013,78 @@
 			};
 			name = Release;
 		};
+		82D4056A10B7C69689A9B954 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoWatchWidgets/PepitoWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoWatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		CFAA1BD306E3B8BE88E0C6AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = ../PepitoLateUse/PepitoLateUse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../PepitoLateUse/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.buzz.pepito.lateuse;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		09B1A2C74785D9B68518909A /* Build configuration list for PBXNativeTarget "PepitoWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				25C7E2AD7ED903C3B556D12F /* Release */,
+				01471A47D039832B4E7490BF /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		36F2ECED71388878E271C4AD /* Build configuration list for PBXNativeTarget "PepitoWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20CA54EE3CB712261C8FBD44 /* Release */,
+				82D4056A10B7C69689A9B954 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -361,9 +1103,31 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		9D938FADAA6D5C8714AD2570 /* Build configuration list for PBXNativeTarget "PepitoWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E2A72A5EE1859E202F707A0 /* Release */,
+				0E461182AD6275750C92CCAF /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F780660E24D57D9874545061 /* Build configuration list for PBXNativeTarget "PepitoLateUse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27F99F78F06C6F1714475EB4 /* Release */,
+				CFAA1BD306E3B8BE88E0C6AB /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../PepitoKit;
+		};
 		D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "CapApp-SPM";
@@ -371,10 +1135,70 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0D71EEFBC40051092ECD823E /* PepitoWatchUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoWatchUI;
+		};
+		2C9C7905FC17B982B580E97D /* PepitoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoCore;
+		};
+		2DC6A7A5CB5B276442D98457 /* PepitoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoCore;
+		};
+		2DD9BBAB3F7C0DBEFD3EDB1C /* PepitoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoCore;
+		};
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		68D237DAFA212DE0CB9D5E6F /* PepitoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoCore;
+		};
+		764A188D33E84CBAB6549EEB /* PepitoTheme */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoTheme;
+		};
+		964FEE07FD396C302D917567 /* PepitoTheme */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoTheme;
+		};
+		A0C4BAF20E6F1B3D7B84D6F8 /* PepitoTheme */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoTheme;
+		};
+		A3BAC7AA09523144A20534A7 /* PepitoWidgetUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoWidgetUI;
+		};
+		BBACCC3492B660754A0477D6 /* PepitoTheme */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoTheme;
+		};
+		BF0CED577E10762D1A4BA891 /* PepitoWatchUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoWatchUI;
+		};
+		E5C8B27231E9B75885B1B834 /* PepitoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9178A20818FE427E415426CC /* XCLocalSwiftPackageReference "PepitoKit" */;
+			productName = PepitoCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

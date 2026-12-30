@@ -1,55 +1,56 @@
 import { useEffect, useMemo, useState, Suspense } from 'react'
+import { markInteractive } from '../lib/coldStart'
 import { HEALTH_BUILD, HomeHealthCard } from '../health/ui'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, Syringe, X, ShieldCheck, Layers, Wind, Bell, Zap, SkipForward, Undo2, PackageOpen, MoreHorizontal, RotateCw, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding } from 'lucide-react'
+import { Check, Info, Clock, AlertTriangle, Sun, Moon, ChevronRight, Syringe, X, ShieldCheck, Layers, Bell, Zap, SkipForward, Undo2, MoreHorizontal, CalendarArrowDown, SlidersHorizontal, Pause, Play, PersonStanding } from 'lucide-react'
 import useStore, { todayStr } from '../store/useStore'
-import { cyclePhase, currentRung, stepUpDue, addDaysStr, prettyDate } from '../lib/schedule'
-import { isDueToday, slotOf, isDueSlot, currentSlot, slotIsFlexible, needsProtocolSetup } from '../lib/daily'
+import { currentRung, stepUpDue, addDaysStr, prettyDate } from '../lib/schedule'
+import { slotOf, currentSlot } from '../lib/daily'
 import { formatDose, formatUnitsLong, unitsFor, round, isNasal } from '../lib/calc'
 import { displayName } from '../lib/naming'
-import { tenureFor, milestonesFor, cyclePosition } from '../lib/tenure'
+import { tenureFor, milestonesFor } from '../lib/tenure'
 import { loadMatrix, LIB_TO_COMPOUND } from '../lib/mixMatrix'
 import { planShots, MAX_GROUP_ML } from '../lib/grouping'
-import { expiryInfo, runOutInfo } from '../lib/inventory'
+import { useStockRows } from '../lib/useStock'
+import { stockAlertsFor } from '../lib/vials'
 import { backupNudge, countEntries } from '../lib/backup'
-import { deliveryCovers } from '../lib/restock'
 import Modal from './ui/Modal'
 import CoachTip from './ui/CoachTip'
-import Term from './ui/Term'
 import CoDrawModal from './CoDrawModal'
 import { dueInSlot, takenOn, FORM_LABEL, takeVerb } from '../lib/supplements'
 import { skippedOn, supplementsSkippedOn, skipFor, SKIP_REASONS, REASON_LABEL } from '../lib/skips'
-import { dueWithPushes, canPushOn, pushedLabel } from '../lib/pushes'
+import { pushedLabel } from '../lib/pushes'
+import { isDue, canPushOn, offCycleOn, offCycleLine } from '../lib/due'
 import {
-  activePause, pausedDays, reasonWords, scopeWords, pauseEnd, isPausedOn, pauseDates,
+  activePause, pausedDays, reasonWords, scopeWords, pauseEnd, pauseDates,
 } from '../lib/pauses'
-import { activeVialStatus, coverageFor, coverageWords } from '../lib/stock'
-import ReplaceVial from './ReplaceVial'
 import CompoundSheet from './CompoundSheet'
 import DoseChangeSheet from './DoseChangeSheet'
 import PauseSheet, { HeldStepUpSheet } from './PauseSheet'
-import { SafetyBanner, EveningCheckCard } from './reaction/ReactionTracker'
+import { SafetyBanner } from './reaction/ReactionTracker'
 import LogOnBody from './reaction/LogOnBody'
-import RecentSitesCard from './reaction/RecentSitesCard'
-import { OpenReactionsCard } from './reaction/ReactionCourse'
+import SaunaHomeRow from './sauna/SaunaHomeRow'
+import { homeSections } from '../lib/homeLayout'
 import { FormIcon } from './SupplementsTab'
 
 const spring = { type: 'spring', stiffness: 260, damping: 22 }
+import AsNeededRow from './sleep/AsNeededRow'
+import AsNeededSheet from './sleep/AsNeededSheet'
 
 export default function Home({ goTo }) {
   const peptides = useStore((s) => s.peptides)
   const titration = useStore((s) => s.titration)
   const doseLogs = useStore((s) => s.doseLogs)
   const runs = useStore((s) => s.runs)
-  const openVials = useStore((s) => s.openVials)
-  const vials = useStore((s) => s.vials)
   const settings = useStore((s) => s.settings)
-  const restock = useStore((s) => s.restock)
+  const sections = homeSections({ health: HEALTH_BUILD, saunaOnHome: useStore((s) => s.saunaSettings?.showOnHome !== false) })
   const updateSettings = useStore((s) => s.updateSettings)
   const pauses = useStore((s) => s.pauses)
 
   const t = todayStr()
   const [slot, setSlot] = useState(() => currentSlot())
+  // cold start: the first time Home is on screen and can take a tap
+  useEffect(() => { markInteractive() }, [])
   const [selected, setSelected] = useState(() => new Set()) // co-draw selection
   const [coDraw, setCoDraw] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
@@ -73,22 +74,12 @@ export default function Home({ goTo }) {
    * from — it is the same dose, just later.
    */
   const scheduledToday = useMemo(
-    () => peptides.filter((p) => dueWithPushes(p, pushes, t)),
+    () => peptides.filter((p) => isDue(p, t, { pushes })),
     [peptides, pushes, t]
   )
-  /**
-   * Cycled compounds sitting out their off-weeks.
-   *
-   * They are still on the protocol — they have not been stopped — so they stay
-   * on the screen. Vanishing for a fortnight is what makes people think an item
-   * has been lost, and re-add it as a second copy. Shown without a Log button,
-   * because injecting one today would break the rest that is the point of it.
-   */
-  const resting = useMemo(() => peptides
-    .filter((p) => !needsProtocolSetup(p))
-    .map((p) => ({ p, phase: cyclePhase(p, t) }))
-    .filter((r) => r.phase.phase === 'rest')
-    .sort((a, b) => a.phase.daysLeft - b.phase.daysLeft), [peptides, t])
+  // Compounds resting between cycles: not owed today, and not lost. One muted
+  // line says where they are, only when there is something to say.
+  const offCycle = useMemo(() => offCycleOn(peptides, t), [peptides, t])
   const slotDue = useMemo(() => scheduledToday.filter((p) => slotOf(p) === slot), [scheduledToday, slot])
   const otherSlot = slot === 'AM' ? 'PM' : 'AM'
   const otherCount = scheduledToday.filter((p) => slotOf(p) === otherSlot).length
@@ -111,16 +102,22 @@ export default function Home({ goTo }) {
   // the sheet that asks why, shared by both kinds
   const [skipping, setSkipping] = useState(null)
   // the peptide whose vial just ran out, and which now needs a replacement
-  const finishVial = useStore((s) => s.finishVial)
-  const [replacing, setReplacing] = useState(null)
   const [sheetId, setSheetId] = useState(null)
   const [dosing, setDosing] = useState(null)
   const [logOnBody, setLogOnBody] = useState(null)
   const [pausing, setPausing] = useState(false)
+  const [amountSheet, setAmountSheet] = useState(null) // { kind: 'asNeeded', slot } | { kind: 'supplement', id }
   const paused = !!activePause(pauses, t)
   const [heldFor, setHeldFor] = useState(null)
   const slotSupps = useMemo(() => dueInSlot(supplements, slot), [supplements, slot])
   const takenIds = useMemo(() => takenOn(supplementLogs, t), [supplementLogs, t])
+  // a variable-amount supplement shows what was taken: "0.4 g at 9:10 pm"
+  const takenAmount = (id) => {
+    const l = supplementLogs.find((x) => x.supplementId === id && x.date === t)
+    if (!l || l.amount == null) return null
+    const at = l.takenAt ? new Date(l.takenAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).toLowerCase() : ''
+    return `${l.amount} ${l.unit || ''}${at ? ` at ${at}` : ''}`
+  }
   const suppDone = slotSupps.filter((x) => takenIds.has(x.id)).length
 
   const loggedToday = useMemo(
@@ -248,41 +245,8 @@ export default function Home({ goTo }) {
     setCoDraw(true)
   }
 
-  const alerts = useMemo(() => {
-    const out = []
-    for (const p of peptides) {
-      const exp = expiryInfo(p, openVials[p.id], t)
-      if (exp && exp.daysLeft <= 5) {
-        out.push({
-          id: `exp-${p.id}`, kind: exp.daysLeft < 0 ? 'expired' : 'expiring',
-          text: exp.daysLeft < 0
-            ? `${p.name} vial expired ${-exp.daysLeft}d ago — discard and reconstitute fresh`
-            : `${p.name} vial expires in ${exp.daysLeft}d (fridge)`,
-        })
-      }
-      // Counted off the SEALED shelf rather than everything you own: the open
-      // vial is already draining and reports its own doses-left on the card.
-      // Adding the two together produces a number that reads fine right up
-      // until the morning there is nothing to open.
-      const cov = coverageFor(p, titration[p.id], vials, t)
-      if (isFinite(cov.days) && cov.days <= settings.restockLeadDays) {
-        // an order already on the way answers this — say so instead of nagging,
-        // and drop it entirely once the delivery date has passed
-        const covered = deliveryCovers(restock, p.id, cov.runOutDate, t)
-        if (covered?.arrived) continue
-        out.push(covered
-          ? { id: `stock-${p.id}`, kind: 'ordered', text: `${coverageWords(cov.weeks)} of ${p.name} left — delivery expected ${covered.eta}` }
-          : {
-            id: `stock-${p.id}`,
-            kind: 'stock',
-            text: cov.vials === 0
-              ? `No sealed ${p.name} left across your vials — reorder`
-              : `${coverageWords(cov.weeks)} of ${p.name} left across your vials — reorder`,
-          })
-      }
-    }
-    return out
-  }, [peptides, openVials, vials, titration, settings.restockLeadDays, restock, t])
+  const stockRows = useStockRows()
+  const alerts = useMemo(() => stockAlertsFor(stockRows), [stockRows])
 
   /**
    * The titration question, moved off the card list.
@@ -312,7 +276,7 @@ export default function Home({ goTo }) {
   const milestones = useMemo(() => peptides.map((p) => {
     const ten = tenureFor(p, { runs, pauses, todayStr: t })
     const hit = ten?.running ? milestonesFor(ten.currentDays).today : null
-    return hit ? { id: p.id, text: `${displayName(p)} — ${hit.label} on it today.` } : null
+    return hit ? { id: p.id, text: `${displayName(p)}, ${hit.label} on it today.` } : null
   }).filter(Boolean), [peptides, runs, t, pauses])
 
   // Everything still owed today across both slots, so the bell can clear it.
@@ -333,7 +297,7 @@ export default function Home({ goTo }) {
 
   return (
     <div className="space-y-3">
-      {/* Shown once, on first launch, and never again — it is not a standing
+      {/* Shown once, on first launch, and never again, it is not a standing
           row in the column. Afterwards it lives behind the ⓘ in the header. */}
       <Disclaimer
         open={!settings.disclaimerDismissed || showAbout}
@@ -341,7 +305,10 @@ export default function Home({ goTo }) {
         onClose={() => { updateSettings({ disclaimerDismissed: true }); setShowAbout(false) }}
       />
 
-      {/* screen title + alerts + slot toggle */}
+      {/* 1 · readiness, native app only. Tapping it opens Body › Recovery. */}
+      {sections.includes('readiness') && <Suspense fallback={null}><HomeHealthCard goTo={goTo} /></Suspense>}
+
+      {/* 2 · today's log: screen title + alerts + slot toggle */}
       <div>
         <p className="t-caption" style={{ color: 'var(--text-3)' }}>Pepito +</p>
         <h1 className="t-display mt-1">
@@ -390,14 +357,9 @@ export default function Home({ goTo }) {
 
       <PausedBanner onAskStepUp={setHeldFor} />
 
-      <OpenReactionsCard />
-      <EveningCheckCard />
-
-      <RecentSitesCard goTo={goTo} />
-
       {/* first-run pointer at the row */}
       <CoachTip id="log-button" when={slotDue.length > 0}>
-        Tap a row to log it — that is the whole thing. Undo sits on the toast if you mis-tap,
+        Tap a row to log it, that is the whole thing. Undo sits on the toast if you mis-tap,
         and <span className="font-black">…</span> holds skip and vial actions.
       </CoachTip>
 
@@ -411,7 +373,7 @@ export default function Home({ goTo }) {
         {slotTotal === 0 && (
           <div className="p-8 text-center">
             <p className="t-label" style={{ color: 'var(--text-2)' }}>
-              {slot === 'AM' ? "Nothing this morning — you're clear" : "Nothing tonight — you're clear"}
+              {slot === 'AM' ? "Nothing this morning, you're clear" : "Nothing tonight, you're clear"}
             </p>
             {otherCount > 0 && (
               <button onClick={() => setSlot(otherSlot)} className="t-label mt-2 inline-flex items-center gap-1" style={{ color: 'var(--text)' }}>
@@ -444,14 +406,13 @@ export default function Home({ goTo }) {
             onLog={() => logDose(p.id)}
             onLogOnBody={() => setLogOnBody(p.id)}
             onUnlog={() => {
-              if (unlogToday(p.id)) showToast(`${displayName(p)} un-logged — back on the list`)
+              if (unlogToday(p.id)) showToast(`${displayName(p)} un-logged, back on the list`)
             }}
             selected={selected.has(p.id)} onToggleSelect={() => toggleSelect(p.id)}
             skipped={skippedIds.has(p.id)}
             skipReason={skipFor(skips, p.id, t)?.reason}
             onSkip={() => setSkipping({ kind: 'peptide', ids: [p.id], name: p.name })}
             onUnskip={() => unskipToday(p.id)}
-            onFinishVial={() => { finishVial(p.id); setReplacing(p.id) }}
             onChangeDose={() => setDosing(p.id)}
             canPush={canPushOn(p, { pushes, loggedIds: loggedToday, skippedIds, dateStr: t })}
             pushedFrom={pushedLabel(pushes, p.id, t)}
@@ -464,7 +425,7 @@ export default function Home({ goTo }) {
         ))}
       </div>
 
-      {/* Oral group — deliberately its own block. No site, no co-draw, no
+      {/* Oral group, deliberately its own block. No site, no co-draw, no
           units: tapping it is the whole interaction. */}
       {slotSupps.length > 0 && (
         <div className="space-y-2" data-testid="take-group">
@@ -474,7 +435,8 @@ export default function Home({ goTo }) {
           {slotSupps.map((sup, i) => (
             <TakeRow key={sup.id} supplement={sup} taken={takenIds.has(sup.id)} index={i}
               skipped={skippedSupps.has(sup.id)}
-              onToggle={() => toggleSupplementTaken(sup.id)}
+              onToggle={() => (sup.amountUnit && !takenIds.has(sup.id) ? setAmountSheet({ kind: 'supplement', id: sup.id }) : toggleSupplementTaken(sup.id))}
+              takenLine={sup.amountUnit ? takenAmount(sup.id) : null}
               onSkip={() => setSkipping({ kind: 'supplement', ids: [sup.id], name: sup.name })}
               onUnskip={() => {
                 const rec = skips.find((k) => k.kind === 'supplement' && k.supplementId === sup.id && k.date === t)
@@ -484,6 +446,15 @@ export default function Home({ goTo }) {
         </div>
       )}
 
+      {/* the last row of the slot: as-needed items, never due and never missed */}
+      <AsNeededRow slot={slot} onOpen={() => setAmountSheet({ kind: 'asNeeded', slot })} />
+
+      {offCycle.length > 0 && (
+        <p className="px-1 text-xs font-medium" style={{ color: 'var(--text-3)' }} data-testid="off-cycle-line">
+          {offCycleLine(offCycle, displayName)}
+        </p>
+      )}
+
       {/* Below the cards, not above them: the individual doses are the job,
           and combining them is a shortcut offered once you can see what there
           is to combine. */}
@@ -491,21 +462,13 @@ export default function Home({ goTo }) {
         <ShotPlan plan={plan} slot={slot} onAccept={acceptGroup} />
       )}
 
-      {/* Still on the protocol, just not today. */}
-      <RestingGroup resting={resting} onOpenSheet={setSheetId} />
-
-      {/* what tomorrow asks for, with the doses */}
-      <Tomorrow />
-
-      {/* native app only: readiness and today's check-in, below everything else */}
-      {HEALTH_BUILD && <Suspense fallback={null}><HomeHealthCard goTo={goTo} /></Suspense>}
+      {/* the end of the log: a sauna row (Settings: "Show sauna on Home") */}
+      {sections.includes('sauna') && <SaunaHomeRow />}
 
       {/* keeps the last card clear of the floating co-draw bar */}
       {selected.size > 0 && <div aria-hidden className="h-20" />}
 
-      <ReplaceVial
-        open={!!replacing} peptideId={replacing}
-        onClose={() => setReplacing(null)} goTo={goTo} />
+      <AsNeededSheet target={amountSheet} onClose={() => setAmountSheet(null)} />
 
       <CompoundSheet open={!!sheetId} compoundId={sheetId}
         onClose={() => setSheetId(null)} goTo={goTo} />
@@ -612,7 +575,7 @@ function SkipSheet({ target, onClose, onConfirm }) {
             </button>
           ))}
         </div>
-        <p className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Optional — tap Skip without one.</p>
+        <p className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Optional, tap Skip without one.</p>
         <div className="flex gap-2">
           <button onClick={onClose} className="flex-1 rounded-full py-3 text-xs font-black"
             style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>
@@ -634,7 +597,7 @@ function SkipSheet({ target, onClose, onConfirm }) {
  * app: name, dose, and a single tap that toggles. Tapping again undoes it,
  * because the common mistake is a mis-tap, not a genuine second dose.
  */
-function TakeRow({ supplement: s, taken, skipped, onToggle, onSkip, onUnskip, index = 0 }) {
+function TakeRow({ supplement: s, taken, skipped, onToggle, onSkip, onUnskip, index = 0, takenLine = null }) {
   const settled = taken || skipped
   return (
     <motion.div
@@ -661,7 +624,7 @@ function TakeRow({ supplement: s, taken, skipped, onToggle, onSkip, onUnskip, in
         </p>
         <p className="truncate text-xs font-semibold leading-tight"
           style={{ color: skipped ? 'var(--text)' : 'var(--text-2)' }}>
-          {skipped ? 'Skipped today' : (s.dose || FORM_LABEL[s.form] || s.form)}
+          {skipped ? 'Skipped today' : taken && takenLine ? takenLine : s.amountUnit ? `Amount in ${s.amountUnit}` : (s.dose || FORM_LABEL[s.form] || s.form)}
         </p>
       </div>
 
@@ -728,7 +691,7 @@ function AlertBell({ alerts, nudge, goTo, onDismissNudge, stepUps = [], overdue 
 
       {/* A full overlay rather than a popover hung off the bell.
           The panel used to be painted in `--surface`, which is a five-percent
-          white — glass, by design, for a card sitting on the page. Floated over
+          white, glass, by design, for a card sitting on the page. Floated over
           the page as a panel it let the header and the cards read straight
           through it, so the screen showed both at once and neither legibly.
           The ground under it is dimmed and the panel itself is solid. */}
@@ -780,7 +743,7 @@ function AlertBell({ alerts, nudge, goTo, onDismissNudge, stepUps = [], overdue 
                     the list of things to do. It is a decision, not a dose. */}
                 {stepUps.map((st) => (
                   <BellItem key={st.id} icon={Zap} testid="bell-stepup"
-                    title={`${st.name} — ${st.weeks} week${st.weeks === 1 ? '' : 's'} at ${st.doseText}. Tolerating well?`}
+                    title={`${st.name}, ${st.weeks} week${st.weeks === 1 ? '' : 's'} at ${st.doseText}. Tolerating well?`}
                     body="Advancing moves to the next rung; holding keeps this dose and asks again next interval.">
                     <BellAction primary onClick={() => confirmStepUp(st.id)} testid="stepup-advance">
                       Advance
@@ -922,7 +885,7 @@ function PausedBanner({ onAskStepUp }) {
             <button key={p.id} onClick={() => onAskStepUp?.(p.id)} data-testid="held-step-up-open"
               className="rounded-full px-2.5 py-1.5 text-xs font-black"
               style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }}>
-              {displayName(p)} — step up?
+              {displayName(p)}, step up?
             </button>
           ))}
         </div>
@@ -974,7 +937,7 @@ function Disclaimer({ open, firstRun, onClose }) {
     <Modal open={open} onClose={firstRun ? undefined : onClose} title="Pepito +">
       <div className="space-y-3">
         <p className="text-sm font-bold leading-relaxed">
-          Personal tracking tool — not medical advice.
+          Personal tracking tool, not medical advice.
         </p>
         <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
           Every dose, ladder, cycle and reconstitution in here is an editable starting point drawn from
@@ -982,7 +945,7 @@ function Disclaimer({ open, firstRun, onClose }) {
           qualified before you change what you're doing.
         </p>
         <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
-          Your logs, photos and measurements stay on this device — they're never uploaded anywhere.
+          Your logs, photos and measurements stay on this device, they're never uploaded anywhere.
         </p>
         <button onClick={onClose} className="btn-primary w-full rounded-full py-3 text-sm font-black">
           Got it
@@ -1017,7 +980,7 @@ function ShotPlan({ plan, slot, onAccept }) {
   return (
     <motion.div layout className="space-y-2" data-testid="shot-plan"
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      {/* The names are deliberately not rendered — the cards above already
+      {/* The names are deliberately not rendered, the cards above already
           carry them. They stay on the row as data, so what went into each
           syringe is still checkable against the matrix. */}
       {combinable.length > 0 && (
@@ -1041,7 +1004,7 @@ function ShotPlan({ plan, slot, onAccept }) {
           </button>
           {/* One syringe at a time. Two combinable groups are two separate
               injections into two separate sites, so the tap opens the first
-              and the row recomputes to offer the next once it is logged —
+              and the row recomputes to offer the next once it is logged,
               never a single tap that quietly logs one and drops the other. */}
           <motion.button whileTap={{ scale: 0.94 }} data-testid="log-together"
             onClick={() => onAccept(combinable[0])}
@@ -1060,7 +1023,7 @@ function ShotPlan({ plan, slot, onAccept }) {
             className="overflow-hidden px-1 text-xs font-medium leading-relaxed"
             style={{ color: 'var(--text-2)' }}>
             Only pairs the matrix rates <span className="font-bold">safe to mix</span> are combined, capped at
-            {' '}{MAX_GROUP_ML} mL a syringe — still inspect every draw.
+            {' '}{MAX_GROUP_ML} mL a syringe, still inspect every draw.
           </motion.p>
         )}
       </AnimatePresence>
@@ -1071,112 +1034,11 @@ function ShotPlan({ plan, slot, onAccept }) {
           <ShieldCheck size={12} className="mt-0.5 shrink-0" style={{ color: 'var(--warn)' }} />
           <span>
             <span className="font-black" style={{ color: 'var(--text)' }}>{g.items.map((x) => x.name).join(', ')}</span>
-            {' — '}{g.separateReason || 'always injected on its own.'}
+            {', '}{g.separateReason || 'always injected on its own.'}
           </span>
         </p>
       ))}
     </motion.div>
-  )
-}
-
-/**
- * Cycled compounds resting through their off-weeks.
- *
- * Deliberately inert: no Log button, no circle to select, no tap target beyond
- * opening the compound's own sheet. A rest is only a rest if the app does not
- * quietly invite you to break it.
- */
-function RestingGroup({ resting, onOpenSheet }) {
-  if (!resting.length) return null
-  return (
-    <div className="space-y-2" data-testid="resting-group">
-      <p className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wide"
-        style={{ color: 'var(--text-3)' }}>
-        <Moon size={12} /> Resting · {resting.length}
-      </p>
-      <div className="card rows overflow-hidden">
-        {resting.map(({ p, phase }) => (
-          <button key={p.id} onClick={() => onOpenSheet(p.id)} data-testid="resting-row"
-            className="flex w-full items-center gap-3 p-3 text-left" style={{ opacity: 0.62 }}>
-            <Moon size={14} className="shrink-0" style={{ color: 'var(--text-3)' }} />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-baseline gap-2">
-                <span className="truncate text-sm font-bold leading-tight">{p.name}</span>
-                <span className="shrink-0 text-xs font-bold tabular-nums" style={{ color: 'var(--text-3)' }}>
-                  day {phase.dayOfPhase}/{phase.phaseLength}
-                </span>
-              </span>
-              {/* wraps rather than truncating: "back in 12 days" is the whole
-                  point of the row, and "back in 12 da…" answers nothing */}
-              <span className="block text-xs font-semibold leading-tight" style={{ color: 'var(--text-3)' }}>
-                part of your stack · resting, back in {phase.daysLeft} day{phase.daysLeft === 1 ? '' : 's'}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Tomorrow, with the doses.
- *
- * A week of numbers told you how many shots and nothing about what they were.
- * One day, named and dosed, is what you can actually act on tonight — whether
- * to reconstitute something, or whether tomorrow is a rest.
- */
-function Tomorrow() {
-  const peptides = useStore((s) => s.peptides)
-  const titration = useStore((s) => s.titration)
-  const supplements = useStore((s) => s.supplements)
-  const tomorrow = addDaysStr(todayStr(), 1)
-
-  const rows = useMemo(() => peptides
-    .filter((p) => isDueToday(p, tomorrow))
-    .map((p) => {
-      const { dose } = currentRung(p, titration[p.id])
-      return {
-        id: p.id,
-        name: p.name,
-        slot: slotOf(p),
-        nasal: isNasal(p),
-        dose: formatDose(dose, p.ladder.unit),
-        units: isNasal(p) ? null : formatUnitsLong(unitsFor(p, dose)),
-      }
-    }), [peptides, titration, tomorrow])
-
-  const orals = useMemo(() => supplements.length, [supplements])
-
-  return (
-    <div className="card p-3" data-testid="tomorrow">
-      <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide"
-        style={{ color: 'var(--text-3)' }}>
-        <ChevronRight size={12} /> Tomorrow · {prettyDate(tomorrow)}
-      </p>
-      {rows.length === 0 ? (
-        <p className="text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
-          Nothing to inject{orals > 0 ? ` — ${orals} daily item${orals === 1 ? '' : 's'} as usual` : ' — a clear day'}
-        </p>
-      ) : (
-        <div className="space-y-1">
-          {rows.map((r) => (
-            <p key={r.id} className="flex items-baseline gap-2 text-xs font-bold leading-snug"
-              data-testid="tomorrow-row">
-              {r.nasal
-                ? <Wind size={11} className="shrink-0 translate-y-0.5" style={{ color: 'var(--text-3)' }} />
-                : <Syringe size={11} className="shrink-0 translate-y-0.5" style={{ color: 'var(--text-3)' }} />}
-              <span className="min-w-0 flex-1 truncate">{r.name}</span>
-              <span className="shrink-0 tabular-nums" style={{ color: 'var(--text)' }}>{r.dose}</span>
-              {r.units && (
-                <span className="shrink-0 tabular-nums font-semibold" style={{ color: 'var(--text-2)' }}>{r.units}</span>
-              )}
-              <span className="shrink-0 text-xs font-semibold" style={{ color: 'var(--text-3)' }}>{r.slot}</span>
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -1192,7 +1054,7 @@ function Tomorrow() {
  * all belong somewhere you go to read rather than somewhere you go to tap —
  * they are on the compound page and in the bell now.
  */
-function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnlog, onChangeDose, selected, onToggleSelect, skipped, skipReason, onSkip, onUnskip, onFinishVial, onOpenSheet, beckon, canPush, pushedFrom, onPush }) {
+function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnlog, onChangeDose, selected, onToggleSelect, skipped, skipReason, onSkip, onUnskip, onOpenSheet, beckon, canPush, pushedFrom, onPush }) {
   const tState = titration[p.id]
   const { dose } = currentRung(p, tState)
   const nasal = isNasal(p)
@@ -1227,7 +1089,7 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: index * 0.03 }}
       style={selected ? { background: 'var(--surface-sunk)' } : undefined}>
 
-      {/* Revealed by dragging the row aside — the same action the … menu holds,
+      {/* Revealed by dragging the row aside, the same action the … menu holds,
           for anyone who reaches for a swipe first. Rendered only while the drag
           is happening: the row's own background is translucent by design, so a
           layer parked underneath it shows through at rest. */}
@@ -1263,7 +1125,7 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
           className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-4 text-left ${beckon ? 'beckon' : ''}`}
           aria-label={done ? `${p.name} logged` : `Log ${p.name}`}>
           <span className="min-w-0 flex-1">
-            {/* wraps rather than truncates — a short name is short enough to fit */}
+            {/* wraps rather than truncates, a short name is short enough to fit */}
             <span className="t-label block font-semibold leading-tight">{name}</span>
             <span className="mt-1 flex items-baseline gap-2">
               <span className="t-metric-sm tabular-nums">{formatDose(dose, p.ladder.unit)}</span>
@@ -1272,7 +1134,7 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
             <span className="mt-1 flex items-center gap-1 text-xs font-medium leading-tight" style={{ color: 'var(--text-3)' }}>
               <Clock size={12} /> {p.timing}
             </span>
-            {/* The same dose, arriving later — quiet, because it is not a
+            {/* The same dose, arriving later, quiet, because it is not a
                 problem, just the reason this is here on a day it isn't due.
                 On its own line: appended to the timing note it wrapped that
                 note onto two lines and took the Log button down with it. */}
@@ -1283,11 +1145,10 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
                 <span className="min-w-0 truncate">{pushedFrom}</span>
               </span>
             )}
-            <CycleLine peptide={p} onOpen={() => onOpenSheet?.(p.id)} />
           </span>
           {/* Logged, and tappable again to take it back. The tick used to be a
               dead mark: once a row was logged the only way out was the toast,
-              which is six seconds long — right for a mis-tap, useless for
+              which is six seconds long, right for a mis-tap, useless for
               noticing at bedtime that you ticked the wrong row this morning. */}
           {done ? (
             <motion.button whileTap={{ scale: 0.92 }}
@@ -1353,10 +1214,6 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
                 <MenuAction icon={CalendarArrowDown} label="Push to tomorrow" testid="push-peptide"
                   onClick={() => { setMenu(false); onPush?.() }} />
               )}
-              {!nasal && onFinishVial && (
-                <MenuAction icon={PackageOpen} label="Vial done" testid="finish-vial"
-                  onClick={() => { setMenu(false); onFinishVial() }} />
-              )}
               {!nasal && !p.alwaysSeparate && !done && (
                 <MenuAction icon={Layers} label={selected ? 'In co-draw' : 'Log together'} testid="row-codraw"
                   active={selected} onClick={() => { setMenu(false); onToggleSelect() }} />
@@ -1370,34 +1227,6 @@ function DueCard({ peptide: p, index, done, titration, onLog, onLogOnBody, onUnl
         )}
       </AnimatePresence>
     </motion.div>
-  )
-}
-
-/**
- * Where this compound is in its cycle, in one line.
- *
- * Only compounds that actually cycle get one — for everything else there is no
- * cycle to be a day of, and a line saying "ongoing" on every card would be a
- * line nobody reads. It is a control of its own: the number raises the question
- * "what has this been doing", and the compound page is the answer, so tapping
- * it goes there rather than logging a dose you did not mean to log.
- */
-function CycleLine({ peptide, onOpen }) {
-  const t = todayStr()
-  const cyc = cyclePosition(peptide, t)
-  if (!cyc?.cycled || !cyc.short) return null
-  // The only status worth a colour: tomorrow this compound changes state.
-  const tone = cyc.lastDay ? 'var(--warn)' : 'var(--text-3)'
-  return (
-    <button onClick={(e) => { e.stopPropagation(); onOpen?.() }} data-testid="cycle-line"
-      aria-label={`${peptide.name} — ${cyc.words}. Open its compound page.`}
-      className="mt-1 flex w-full min-w-0 items-center gap-1 text-left">
-      <RotateCw size={12} className="shrink-0" style={{ color: tone }} />
-      {/* one line, always: the Log action must not be pushed down by it */}
-      <span className="min-w-0 truncate text-xs font-medium leading-tight tabular-nums" style={{ color: tone }}>
-        {cyc.short}
-      </span>
-    </button>
   )
 }
 

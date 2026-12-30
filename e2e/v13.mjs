@@ -15,7 +15,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const waitText = async (re, timeout = 20000) => {
   const start = Date.now()
@@ -36,8 +36,8 @@ const TAB_MARK = {
   Body: /How to measure/, More: /Build \/ rebuild my protocol/,
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await page.click(`nav button[aria-label="${label}"]`)
   await waitText(TAB_MARK[label])
@@ -71,10 +71,10 @@ if (await modal().count()) {
 // ---------- 1. five-tab nav ----------
 // Stage 2C: Symptoms and Bloods moved to the top of More; Sleep is a tab in
 // the native build only, so the web build shows four
-await step('bottom nav shows exactly Home · Body · Calendar · More', async () => {
+await step('bottom nav shows exactly Home · Body · Sauna · More', async () => {
   const labels = await page.locator('nav button span:not(:has(svg))').allTextContents()
   const got = labels.map((s) => s.trim())
-  if (got.join('|') !== 'Home|Body|Calendar|More') {
+  if (got.join('|') !== 'Home|Body|Sauna|More') {
     throw new Error(`nav is [${got.join(', ')}]`)
   }
 })
@@ -233,17 +233,11 @@ await step('.ics export downloads from the Calendar', async () => {
 
 // v31 replaced the seven-day strip with a "Tomorrow" section: one day, named
 // and dosed, instead of a week of bare shot counts.
-await step('Home looks one day ahead, with the doses', async () => {
+// stage 2D: Home is the readiness card and today's log only; tomorrow lives in the calendar
+await step('Home no longer carries the Tomorrow card or a seven-day strip', async () => {
   await nav('Home')
-  const tm = page.locator('[data-testid="tomorrow"]')
-  await tm.waitFor({ timeout: 8000 })
-  if (await page.locator('[data-testid="next-7-days"]').count()) {
-    throw new Error('the seven-day strip is still on Home')
-  }
-  const rows = tm.locator('[data-testid="tomorrow-row"]')
-  if ((await rows.count()) === 0) throw new Error('Tomorrow lists nothing')
-  const first = await rows.first().textContent()
-  if (!/\d/.test(first)) throw new Error(`a Tomorrow row carries no dose: ${first}`)
+  await page.waitForTimeout(500)
+  if (await page.locator('[data-testid="tomorrow"], [data-testid="next-7-days"]').count()) throw new Error('a look-ahead card is still on Home')
 })
 
 // ---------- 3. merged stock + restock ----------
@@ -303,7 +297,7 @@ await step('per-vial purchase editing survived the merge', async () => {
 // ---------- 5. body measurements ----------
 await step('Body tab states the global measuring rules once', async () => {
   await nav('Body')
-  await waitText(/How to measure — every time/)
+  await waitText(/How to measure, every time/)
   const txt = await body()
   for (const w of ['same time of day', 'not compressing', 'normal exhale']) {
     if (!txt.toLowerCase().includes(w.toLowerCase())) throw new Error(`missing rule "${w}"`)
@@ -324,8 +318,8 @@ await step('reference distances are shown and editable', async () => {
 })
 
 await step('the entry form gives each measurement its exact instruction', async () => {
-  await page.click('button:has-text("Log measurement")')
-  await waitText(/Log measurement/)
+  await page.click('button:has-text("Log tape measurement")')
+  await waitText(/Log tape measurement/)
   await modal().locator('button:has-text("More")').click()
   await page.waitForTimeout(400)
   const txt = (await modal().textContent()).toLowerCase()
@@ -344,11 +338,11 @@ await step('the entry form gives each measurement its exact instruction', async 
 
 await step('left and right are separate inputs and store separately', async () => {
   const m = modal()
-  await m.locator('input[aria-label="Upper arm — left in cm"]').fill('38')
-  await m.locator('input[aria-label="Upper arm — right in cm"]').fill('39.5')
-  await m.locator('input[aria-label="Thigh — left in cm"]').fill('58')
-  await m.locator('input[aria-label="Thigh — right in cm"]').fill('57')
-  await m.locator('input[aria-label="Calf — right in cm"]').fill('40')
+  await m.locator('input[aria-label="Upper arm, left in cm"]').fill('38')
+  await m.locator('input[aria-label="Upper arm, right in cm"]').fill('39.5')
+  await m.locator('input[aria-label="Thigh, left in cm"]').fill('58')
+  await m.locator('input[aria-label="Thigh, right in cm"]').fill('57')
+  await m.locator('input[aria-label="Calf, right in cm"]').fill('40')
   await m.locator('button:has-text("Save measurement")').click()
   await page.waitForTimeout(700)
   const st = await state()
@@ -363,10 +357,10 @@ await step('trends can chart each side on its own', async () => {
   await page.click('button:has-text("Trends")')
   await page.waitForTimeout(400)
   const txt = await body()
-  for (const w of ['Upper arm — left', 'Upper arm — right', 'Thigh — left', 'Calf — right']) {
+  for (const w of ['Upper arm, left', 'Upper arm, right', 'Thigh, left', 'Calf, right']) {
     if (!txt.includes(w)) throw new Error(`no trend chip for "${w}"`)
   }
-  await page.click('button:has-text("Upper arm — left")')
+  await page.click('button:has-text("Upper arm, left")')
   await page.waitForTimeout(400)
   await waitText(/up from the elbow crease/)
 })

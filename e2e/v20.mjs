@@ -21,7 +21,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const waitText = async (re, timeout = 20000) => {
   const start = Date.now()
@@ -54,8 +54,8 @@ const nameOfRow = async (i) => (await page.locator('[data-testid="log-row"]').nt
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const modal = () => page.locator('div.fixed.inset-0.z-50 > div.card')
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
  await page.click(`nav button:has-text("${label}")`); await page.waitForTimeout(500) }
 const more = async (label) => {
   await nav('More')
@@ -110,7 +110,7 @@ await step('skipping records it with an optional reason', async () => {
   if (k.reason !== 'travel') throw new Error(`the reason is "${k.reason}"`)
 })
 
-await step('a skip is not a dose — nothing is logged and no stock moves', async () => {
+await step('a skip is not a dose, nothing is logged and no stock moves', async () => {
   const st = await state()
   const k = st.skips.find((x) => x.kind === 'peptide' && x.name === skipTarget)
   const pid = k.peptideId
@@ -119,8 +119,10 @@ await step('a skip is not a dose — nothing is logged and no stock moves', asyn
   }
   const vial = st.openVials?.[pid]
   const seeded = st.peptides.find((p) => p.id === pid)?.recon?.vialMg
-  if (vial && seeded != null && vial.remainingMg !== seeded) {
-    throw new Error(`inventory moved on a skip: ${vial.remainingMg} vs ${seeded}`)
+  // what is left is worked out from the log now: a skip writes no log, so the vial is as full as it was
+  const drawn = st.doseLogs.filter((l) => l.peptideId === pid).length
+  if (vial && seeded != null && (drawn > 0 || (vial.adjustments || []).length > 0 || vial.vialMg !== seeded)) {
+    throw new Error(`inventory moved on a skip: ${drawn} logs, ${(vial.adjustments || []).length} adjustments, ${vial.vialMg} vs ${seeded}`)
   }
 })
 
@@ -238,6 +240,7 @@ await step('nothing overflows horizontally at 390px', async () => {
   const bad = []
   for (const [how, label] of [['nav', 'Home'], ['nav', 'Calendar'], ['more', 'Protocol overview'], ['more', 'History & adherence']]) {
     if (how === 'nav') await nav(label); else await more(label)
+    await page.waitForTimeout(700) // let the page transition settle before measuring
     const over = await page.evaluate(() =>
       document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
     if (over) bad.push(label)

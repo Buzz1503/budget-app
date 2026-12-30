@@ -1,0 +1,1113 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-10-20T08:00:00.000Z",
+  "today": "2026-10-20",
+  "slotTimes": {
+    "AM": "07:00",
+    "PM": "20:00"
+  },
+  "slotSplitHour": 14,
+  "days": [
+    {
+      "date": "2026-10-20",
+      "items": [
+        {
+          "id": "2026-10-20:peptide:reta",
+          "refId": "reta",
+          "kind": "peptide",
+          "name": "Reta",
+          "compound": "Retatrutide",
+          "dose": "3 mg",
+          "units": "30 units",
+          "line": "Reta 3 mg, 30 units",
+          "form": "injection",
+          "slot": "PM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Retatrutide 3 milligrams",
+          "canPush": true,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-20:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-20:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-20:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-20:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-20:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "logged",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-20:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-20:AM:group:0",
+          "date": "2026-10-20",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-20:peptide:bpc157",
+            "2026-10-20:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-21",
+      "items": [
+        {
+          "id": "2026-10-21:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-21:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-21:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-21:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-21:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-21:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-21:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-21:AM:group:0",
+          "date": "2026-10-21",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-21:peptide:bpc157",
+            "2026-10-21:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-22",
+      "items": [
+        {
+          "id": "2026-10-22:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-22:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-22:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-22:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-22:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-22:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-22:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-22:AM:group:0",
+          "date": "2026-10-22",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-22:peptide:bpc157",
+            "2026-10-22:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-23",
+      "items": [
+        {
+          "id": "2026-10-23:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-23:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-23:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-23:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-23:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-23:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-23:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-23:AM:group:0",
+          "date": "2026-10-23",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-23:peptide:bpc157",
+            "2026-10-23:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-24",
+      "items": [
+        {
+          "id": "2026-10-24:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-24:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-24:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-24:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-24:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-24:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-24:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-24:AM:group:0",
+          "date": "2026-10-24",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-24:peptide:bpc157",
+            "2026-10-24:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-25",
+      "items": [
+        {
+          "id": "2026-10-25:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-25:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-25:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-25:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-25:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-25:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-25:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-25:AM:group:0",
+          "date": "2026-10-25",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-25:peptide:bpc157",
+            "2026-10-25:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-26",
+      "items": [
+        {
+          "id": "2026-10-26:peptide:bpc157",
+          "refId": "bpc157",
+          "kind": "peptide",
+          "name": "BPC-157",
+          "compound": "BPC-157",
+          "dose": "250 mcg",
+          "units": "10 units",
+          "line": "BPC-157 250 mcg, 10 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-26:AM:group:0",
+          "verb": "Log",
+          "speech": "Log BPC-157 250 micrograms",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-26:peptide:tb500",
+          "refId": "tb500",
+          "kind": "peptide",
+          "name": "TB-500",
+          "compound": "TB-500",
+          "dose": "2 mg",
+          "units": "40 units",
+          "line": "TB-500 2 mg, 40 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": "2026-10-26:AM:group:0",
+          "verb": "Log",
+          "speech": "Log TB-500 2 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-26:peptide:semax",
+          "refId": "semax",
+          "kind": "peptide",
+          "name": "Semax",
+          "compound": "Semax",
+          "dose": "1 spray",
+          "units": null,
+          "line": "Semax 1 spray",
+          "form": "nasal",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Semax 1 spray",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-26:peptide:epithalon",
+          "refId": "epithalon",
+          "kind": "peptide",
+          "name": "Epithalon",
+          "compound": "Epithalon",
+          "dose": "5 mg",
+          "units": "20 units",
+          "line": "Epithalon 5 mg, 20 units",
+          "form": "injection",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Log",
+          "speech": "Log Epithalon 5 milligrams",
+          "canPush": false,
+          "vialAsk": false
+        },
+        {
+          "id": "2026-10-26:supplement:fish",
+          "refId": "fish",
+          "kind": "supplement",
+          "name": "Fish oil",
+          "compound": "Fish oil",
+          "dose": "2 capsules",
+          "units": null,
+          "line": "Fish oil 2 capsules",
+          "form": "capsule",
+          "slot": "AM",
+          "status": "due",
+          "groupId": null,
+          "verb": "Take",
+          "speech": "Take Fish oil 2 capsules",
+          "canPush": false
+        }
+      ],
+      "groups": [
+        {
+          "id": "2026-10-26:AM:group:0",
+          "date": "2026-10-26",
+          "slot": "AM",
+          "itemIds": [
+            "2026-10-26:peptide:bpc157",
+            "2026-10-26:peptide:tb500"
+          ],
+          "refIds": [
+            "bpc157",
+            "tb500"
+          ],
+          "title": "Draw together: BPC-157 + TB-500",
+          "line": "BPC-157 + TB-500, 50 units",
+          "speech": "Log BPC-157 and TB-500 together"
+        }
+      ]
+    }
+  ],
+  "next": {
+    "date": "2026-10-20",
+    "slot": "AM",
+    "time": "07:00",
+    "count": 3,
+    "line": "BPC-157 250 mcg +2",
+    "label": "Next: BPC-157 250 mcg +2, 7 am"
+  },
+  "paused": {
+    "active": false,
+    "reason": null,
+    "until": null,
+    "wholeProtocol": false
+  },
+  "readiness": {
+    "score": 72,
+    "band": "moderate",
+    "bandLabel": "Moderate",
+    "status": "ok",
+    "asOf": "2026-10-20T06:30:00.000Z",
+    "rhr": 54,
+    "rhrDelta": -1.5,
+    "hrv": 61,
+    "hrvDelta": 4,
+    "sleepMin": 431
+  },
+  "sauna": {
+    "week": {
+      "sessions": 1,
+      "target": 4,
+      "heatMin": 25
+    },
+    "active": {
+      "startedAt": 1792483200000,
+      "targetMin": 20,
+      "tempC": 65,
+      "rounds": 2,
+      "source": "watch"
+    },
+    "usual": {
+      "lengthMin": 25,
+      "tempC": 65
+    }
+  },
+  "watch": {
+    "maxHR": 182,
+    "zoneFloors": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "countTowardMove": false,
+    "coolDown": true
+  },
+  "cycles": {
+    "restarts": [
+      {
+        "date": "2026-10-21",
+        "names": [
+          "Epithalon"
+        ]
+      }
+    ]
+  },
+  "stock": {
+    "notices": [],
+    "outOfStock": []
+  },
+  "sleep": {
+    "asNeeded": [
+      {
+        "id": "an-dex",
+        "name": "Dexamphetamine",
+        "short": "Dex",
+        "slot": "AM",
+        "units": [
+          "mg"
+        ],
+        "step": 2.5,
+        "last": 10,
+        "lastUnit": "mg"
+      },
+      {
+        "id": "an-restavit",
+        "name": "Restavit",
+        "short": "Restavit",
+        "slot": "PM",
+        "units": [
+          "tablets",
+          "mg"
+        ],
+        "step": 1,
+        "last": 1,
+        "lastUnit": "tablets"
+      }
+    ],
+    "restlessness": true,
+    "took": {
+      "id": "an-dex",
+      "short": "Dex",
+      "amount": 10,
+      "unit": "mg"
+    },
+    "toggles": [
+      {
+        "id": "screen-bed",
+        "name": "Screen in bed"
+      },
+      {
+        "id": "stress",
+        "name": "Stressful day"
+      },
+      {
+        "id": "unwell",
+        "name": "Unwell"
+      },
+      {
+        "id": "pain",
+        "name": "Pain"
+      },
+      {
+        "id": "room-hot",
+        "name": "Room too hot"
+      },
+      {
+        "id": "away",
+        "name": "Slept away from home"
+      },
+      {
+        "id": "woken",
+        "name": "Woken by someone"
+      }
+    ],
+    "prompts": [
+      {
+        "id": "pepito.sched.evening.2026-10-20",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-20T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-20",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-21",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-21T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-21",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-21",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-21T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-21",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-22",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-22T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-22",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-22",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-22T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-22",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-23",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-23T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-23",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-23",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-23T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-23",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-24",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-24T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-24",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-24",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-24T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-24",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-25",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-25T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-25",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-25",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-25T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-25",
+          "route": "evening"
+        }
+      },
+      {
+        "id": "pepito.sched.morning.2026-10-26",
+        "title": "Morning check",
+        "body": "How rested do you feel? 1 is not at all, 5 is fully.",
+        "fireAt": "2026-10-26T07:30:00.000Z",
+        "category": "MORNING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "morning",
+          "date": "2026-10-26",
+          "route": "sleep"
+        }
+      },
+      {
+        "id": "pepito.sched.evening.2026-10-26",
+        "title": "This evening",
+        "body": "Anything unusual? Nothing unusual answers all as no, or Log drinks, as-needed items and the rest.",
+        "fireAt": "2026-10-26T22:00:00.000Z",
+        "category": "EVENING",
+        "threadId": "pepito.sleep",
+        "payload": {
+          "kind": "evening",
+          "date": "2026-10-26",
+          "route": "evening"
+        }
+      }
+    ],
+    "nextEvening": "2026-10-20T22:00:00.000Z"
+  },
+  "notifications": {
+    "timeSensitive": true,
+    "restarts": true,
+    "restartTime": "19:00",
+    "remindOn": "watch",
+    "doses": true,
+    "nudges": true,
+    "nudgeDelayMin": 90
+  }
+}

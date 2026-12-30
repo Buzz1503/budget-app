@@ -1,3 +1,5 @@
+import SleepLabSettings from './SleepLabSettings'
+import { SleepSetupSection } from './SleepSetup'
 import { useEffect, useState } from 'react'
 import { HeartPulse, RefreshCw, ChevronUp, ChevronDown, Trash2, Plus } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -28,7 +30,7 @@ export function SyncLine() {
   if (syncing) {
     return (
       <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-3)' }} data-testid="health-sync-progress">
-        Reading Apple Health{progress?.total ? ` · ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : '…'}
+        {progress?.phase === 'history' ? 'Reading older Apple Health history' : 'Reading Apple Health'}{progress?.total ? ` · ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : '…'}
       </p>
     )
   }
@@ -83,7 +85,7 @@ function Connect() {
 const SOURCE_LABEL = { watch: 'Apple Watch', withings: 'Withings', phone: 'iPhone', other: 'Other apps' }
 
 /** The same switch as Settings › Site map. */
-function Switch({ on, onChange, label, hint, testId }) {
+export function Switch({ on, onChange, label, hint, testId }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
       <span className="min-w-0 flex-1">
@@ -216,10 +218,10 @@ function Habits() {
   const add = () => { if (name.trim()) { addHabit(name.trim()); setName('') } }
   return (
     <div className="card p-4" data-testid="health-habits">
-      <p className="t-label">Journal habits</p>
-      <p className="text-xs font-medium leading-snug" style={{ color: 'var(--text-3)' }}>Yes or no for a day, from the Home card or the day sheet. Removing one removes its answers.</p>
+      <p className="t-label">Evening factors</p>
+      <p className="text-xs font-medium leading-snug" style={{ color: 'var(--text-3)' }}>Yes or no for an evening, from the evening sheet or the day sheet. Removing one removes its answers.</p>
       <div className="mt-2 space-y-2">
-        {habits.map((h) => <HabitRow key={h.id} habit={h} onRename={renameHabit} onRemove={removeHabit} />)}
+        {habits.filter((h) => !h.hidden).map((h) => <HabitRow key={h.id} habit={h} onRename={renameHabit} onRemove={removeHabit} />)}
         <div className="flex items-center gap-2">
           <input className="input min-w-0 flex-1" value={name} placeholder="Add a habit" aria-label="New habit" data-testid="habit-new"
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
@@ -230,15 +232,6 @@ function Habits() {
   )
 }
 
-function CheckinToggle() {
-  const on = useStore((s) => s.healthSettings.checkinEnabled)
-  const setHealthSettings = useStore((s) => s.setHealthSettings)
-  return (
-    <div className="card px-4" data-testid="health-checkin-setting">
-      <Switch label="Daily check-in" hint="Energy, mood, appetite and drive, 1 to 5. Optional." on={on !== false} onChange={(v) => setHealthSettings({ checkinEnabled: v })} testId="health-checkin-toggle" />
-    </div>
-  )
-}
 
 export default function HealthSettings() {
   const available = useHealth((s) => s.available)
@@ -294,13 +287,14 @@ export default function HealthSettings() {
       {connected && (
         <>
           <SleepSource />
+          <SleepSetupSection />
+          <SleepLabSettings />
           <Numbers />
           <BaselineCompounds />
         </>
       )}
       <TrackEffects />
       <Habits />
-      <CheckinToggle />
       <p className="px-1 text-xs font-medium leading-snug" style={{ color: 'var(--text-3)' }}>
         Health data stays on this phone and is not part of the backup file. Settings, check-ins and habits are.
       </p>

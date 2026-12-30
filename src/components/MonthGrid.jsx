@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { format, parseISO } from 'date-fns'
-import { ChevronDown, ChevronRight, Droplet, HeartPulse, Dumbbell } from 'lucide-react'
+import { ChevronDown, ChevronRight, Droplet, Dumbbell, Flame } from 'lucide-react'
+import useStore from '../store/useStore'
 import { monthSummary } from '../lib/calendarView'
 import { useHealthLink } from '../lib/healthLink'
 
@@ -97,7 +98,7 @@ export default function MonthGrid({ cal, anchor, todayStr: t, onOpenDay }) {
         </div>
       </div>
 
-      {/* legend — folded away, because it is read once and then never again */}
+      {/* legend, folded away, because it is read once and then never again */}
       <div className="card overflow-hidden">
         <button onClick={() => setLegend((v) => !v)} aria-expanded={legend} data-testid="legend-toggle"
           className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
@@ -123,14 +124,11 @@ export default function MonthGrid({ cal, anchor, todayStr: t, onOpenDay }) {
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1.5">
                   <span className="flex items-center gap-1.5 text-xs font-bold">
-                    <HeartPulse size={11} style={{ color: 'var(--violet)' }} /> Symptoms logged
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs font-bold">
                     <Droplet size={11} style={{ color: 'var(--info)' }} /> Blood test
                   </span>
                 </div>
                 <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--text-3)' }}>
-                  A day the protocol was paused is greyed out across the whole cell — nothing on it counts
+                  A day the protocol was paused is greyed out across the whole cell, nothing on it counts
                   as missed.
                 </p>
               </div>
@@ -149,19 +147,20 @@ function DayCell({ day: d, muted, onOpen }) {
   const pct = completion(d)
   const { dots, extra } = dotsFor(d)
   const owed = d.owed ?? d.scheduled
-  const hasSymptom = !!d.symptom
   const hasBlood = !!d.bloodTests?.length
+  const hasSauna = useStore((s) => s.saunaSessions.some((x) => x.date === d.date))
   // filled in only by the native app's Apple Health; empty everywhere else
   const hasWorkout = useHealthLink((s) => s.workoutDates.has(d.date))
 
   // said in words, because the ring and the dots are colour and shape only
   const label = [
     format(parseISO(d.date), 'd MMMM'),
-    d.wholeDayPaused ? `paused${d.pauseReason ? ` — ${d.pauseReason}` : ''}`
+    d.wholeDayPaused ? `paused${d.pauseReason ? `, ${d.pauseReason}` : ''}`
       : owed > 0 ? `${d.done} of ${owed} logged` : 'nothing scheduled',
     d.missed > 0 ? `${d.missed} missed` : null,
-    hasSymptom ? 'symptoms logged' : null,
+    d.offCycle?.length ? `${d.offCycle.length} off cycle` : null,
     hasBlood ? 'blood test' : null,
+    hasSauna ? 'sauna' : null,
     hasWorkout ? 'workout' : null,
   ].filter(Boolean).join(', ')
 
@@ -206,13 +205,18 @@ function DayCell({ day: d, muted, onOpen }) {
         {extra > 0 && (
           <span className="text-[7px] font-black leading-none" style={{ color: 'var(--text-3)' }}>+{extra}</span>
         )}
+        {/* a compound resting between cycles: a faint dash, never a missed dot */}
+        {d.offCycle?.length > 0 && (
+          <span data-testid="day-off-cycle" aria-hidden="true"
+            className="h-[1.5px] w-[7px] rounded-full" style={{ background: 'var(--text-3)', opacity: 0.55 }} />
+        )}
       </span>
 
-      {/* not doses, so deliberately not dots — they sit in the corner instead */}
-      {(hasSymptom || hasBlood || hasWorkout) && (
+      {/* not doses, so deliberately not dots, they sit in the corner instead */}
+      {(hasBlood || hasWorkout || hasSauna) && (
         <span className="absolute right-0.5 top-0.5 flex gap-px">
           {hasWorkout && <Dumbbell size={8} data-testid="day-workout-marker" style={{ color: 'var(--text-3)' }} />}
-          {hasSymptom && <HeartPulse size={8} data-testid="day-symptom" style={{ color: 'var(--violet)' }} />}
+          {hasSauna && <Flame size={8} data-testid="day-sauna-marker" style={{ color: 'var(--text-3)' }} />}
           {hasBlood && <Droplet size={8} data-testid="day-blood" style={{ color: 'var(--info)' }} />}
         </span>
       )}

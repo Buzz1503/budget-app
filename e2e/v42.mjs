@@ -48,7 +48,7 @@ const browser = await chromium.launch({ executablePath: EXE })
 let failures = 0
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { failures++; console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 
 async function open(W, H) {
@@ -66,8 +66,7 @@ async function open(W, H) {
 const SCREENS = {
   tracker: {
     go: async (page) => {
-      await page.tap('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.tap('[data-testid="more-symptoms"]'); await page.waitForTimeout(600)
-      await page.tap('[data-testid="symptom-tab-reactions"]'); await page.waitForTimeout(1000)
+      await page.tap('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.tap('[data-testid="more-reactions"]'); await page.waitForTimeout(1000)
     },
     view: (v) => `[data-testid="map-view-${v}"]`,
     scrolls: true,

@@ -9,6 +9,7 @@ import useStore, { todayStr } from '../store/useStore'
 import { restockPlan, HORIZONS, DEFAULT_UNIT_COSTS_USD } from '../lib/restock'
 import { totalSpendUsd, vialsFor } from '../lib/inventory'
 import { useMoney } from '../lib/useMoney'
+import { useOpenVialsView } from '../lib/useStock'
 import { loadMatrix, LIB_TO_COMPOUND } from '../lib/mixMatrix'
 import { formatDose, round } from '../lib/calc'
 import CoachTip from './ui/CoachTip'
@@ -38,7 +39,7 @@ export default function SuppliesTab({ goTo }) {
   const peptides = useStore((s) => s.peptides)
   const titration = useStore((s) => s.titration)
   const vials = useStore((s) => s.vials)
-  const openVials = useStore((s) => s.openVials)
+  const openVials = useOpenVialsView()
   const restock = useStore((s) => s.restock)
   const settings = useStore((s) => s.settings)
   const leadDays = useStore((s) => s.settings.restockLeadDays)
@@ -73,9 +74,11 @@ export default function SuppliesTab({ goTo }) {
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-2xl font-black tracking-tight">Stock &amp; restock</h1>
+          <h1 className="text-2xl font-black tracking-tight">Stock</h1>
           <p className="text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
-            What you hold, and what to order for {plan.label.toLowerCase()} — through {plan.until}
+            {view === 'stock'
+              ? 'Open vials, sealed vials and when to order'
+              : `What to order for ${plan.label.toLowerCase()}, through ${plan.until}`}
           </p>
         </div>
         <span className="chip shrink-0 !py-2" style={{ color: 'var(--warn)' }}>
@@ -84,7 +87,7 @@ export default function SuppliesTab({ goTo }) {
       </div>
 
       <div className="flex rounded-full p-1" data-testid="stock-view" style={{ background: 'var(--surface-sunk)' }}>
-        {[['stock', 'Stock room'], ['restock', 'Restock list']].map(([id, label]) => (
+        {[['stock', 'Stock'], ['restock', 'Restock list']].map(([id, label]) => (
           <button key={id} onClick={() => setView(id)} aria-label={label}
             className="relative flex-1 rounded-full py-2 text-xs font-black">
             {view === id && (
@@ -136,7 +139,7 @@ export default function SuppliesTab({ goTo }) {
           <p className="mt-2 flex items-start gap-2 text-xs font-bold" style={{ color: 'var(--danger)' }}>
             <AlertTriangle size={13} className="mt-1 shrink-0" />
             <span>
-              {plan.orderNow.length} item{plan.orderNow.length === 1 ? '' : 's'} to order now — within your {leadDays}-day lead time.
+              {plan.orderNow.length} item{plan.orderNow.length === 1 ? '' : 's'} to order now, within your {leadDays}-day lead time.
             </span>
           </p>
         )}
@@ -148,7 +151,7 @@ export default function SuppliesTab({ goTo }) {
       </p>
       {plan.rows.length === 0 && (
         <div className="card p-4 text-center text-sm font-bold" style={{ color: 'var(--text-2)' }}>
-          Nothing with a set protocol yet — build your schedule first.
+          Nothing with a set protocol yet, build your schedule first.
         </div>
       )}
       {plan.rows.map((r) => <CompoundCard key={r.key} row={r} days={plan.days} currency={settings.currency} />)}
@@ -168,7 +171,7 @@ export default function SuppliesTab({ goTo }) {
 
       <p className="px-1 pb-2 text-xs font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
         Costs come from what you've recorded paying per vial, plus editable unit prices for consumables.
-        Personal tracking tool — not medical advice, and not a purchasing recommendation.
+        Personal tracking tool, not medical advice, and not a purchasing recommendation.
       </p>
       </>)}
     </div>
@@ -264,7 +267,7 @@ function CompoundCard({ row, days, currency }) {
   const addVial = useStore((s) => s.addVial)
   const updateVial = useStore((s) => s.updateVial)
   const removeVial = useStore((s) => s.removeVial)
-  const reconstituteVial = useStore((s) => s.reconstituteVial)
+  const markVialMixed = useStore((s) => s.markVialMixed)
   const peptides = useStore((s) => s.peptides)
   const [expanded, setExpanded] = useState(false)
 
@@ -291,37 +294,37 @@ function CompoundCard({ row, days, currency }) {
         <span className="chip shrink-0 !py-1 text-xs font-black" style={{ color: pri.tone }}>{pri.label}</span>
       </div>
 
-      {/* holdings — the Stock half */}
+      {/* holdings, the Stock half */}
       <div className="mt-2 grid grid-cols-3 gap-2">
         <Stat label="on hand" value={row.nasal ? `${row.spraysLeft} sprays` : `${round(row.stockMg, 1)} mg`} />
         <Stat label="runs out" warn={row.priority === 'now'}
-          value={isFinite(row.daysLeft) ? `~${row.daysLeft}d` : '—'}
+          value={isFinite(row.daysLeft) ? `~${row.daysLeft}d` : '–'}
           title={row.runOutDate ? `runs out ${row.runOutDate}` : 'no burn rate yet'}
           sub={row.runOutDate ? format(parseISO(row.runOutDate), row.daysLeft > 300 ? 'MMM yyyy' : 'd MMM') : ''} />
-        <Stat label="cost/dose" value={row.costPerDoseUsd != null ? `$${round(m.vial(row.costPerDoseUsd), 2)}` : '—'} />
+        <Stat label="cost/dose" value={row.costPerDoseUsd != null ? `$${round(m.vial(row.costPerDoseUsd), 2)}` : '–'} />
       </div>
 
       {exp && (
         <p className="mt-2 flex items-center gap-2 text-xs font-semibold"
           style={{ color: exp.daysLeft < 0 ? 'var(--danger)' : exp.daysLeft <= 5 ? 'var(--warn)' : 'var(--text-2)' }}>
           <Droplets size={12} />
-          Open vial ({round(row.openMg, 1)} mg left) — {exp.daysLeft < 0 ? `expired ${-exp.daysLeft}d ago` : `expires ${format(parseISO(exp.expiresAt), 'd MMM')} (${exp.daysLeft}d)`}
+          Open vial ({round(row.openMg, 1)} mg left), {exp.daysLeft < 0 ? `expired ${-exp.daysLeft}d ago` : `expires ${format(parseISO(exp.expiresAt), 'd MMM')} (${exp.daysLeft}d)`}
         </p>
       )}
       {!exp && row.openMg > 0 && (
         <p className="mt-2 flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
-          <Droplets size={12} /> Open vial: {round(row.openMg, 1)} mg — not reconstituted yet
+          <Droplets size={12} /> Open vial: {round(row.openMg, 1)} mg, not reconstituted yet
         </p>
       )}
-      {!exp && !row.premixed && (
+      {!exp && !row.premixed && row.openMg > 0 && (
         <button className="mt-2 rounded-full px-3 py-2 text-xs font-bold"
-          style={{ background: 'var(--surface-sunk)', color: 'var(--good)' }}
-          onClick={() => reconstituteVial(row.peptideId)}>
-          Mark reconstituted today → starts {p?.recon?.expiryDays ?? 28}d fridge timer
+          style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}
+          onClick={() => markVialMixed(row.peptideId)}>
+          Mixed today (starts the {p?.recon?.expiryDays ?? 28} day fridge clock)
         </button>
       )}
 
-      {/* order line — the Restock half */}
+      {/* order line, the Restock half */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
         <QtyStepper value={row.qty} suggested={row.suggestedVials}
           onChange={(n) => setRestockQty(row.key, n)} onReset={() => clearRestockQty(row.key)} />
@@ -360,7 +363,7 @@ function CompoundCard({ row, days, currency }) {
                   onChange={(n) => updateVial(v.id, { usdPerVial: n > 0 ? n : null })} />
               </VField>
               <VField label="vendor">
-                <input className="input !px-2 !py-2" value={v.vendor} placeholder="—"
+                <input className="input !px-2 !py-2" value={v.vendor} placeholder="–"
                   onChange={(e) => updateVial(v.id, { vendor: e.target.value })} />
               </VField>
               <button className="pb-1" onClick={() => removeVial(v.id)} aria-label="Remove vial row">

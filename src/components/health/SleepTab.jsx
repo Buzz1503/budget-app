@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { ChevronLeft, ChevronRight, Info, ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -10,17 +10,30 @@ import useChartEvents from '../charts/useChartEvents'
 import { addDays, dateRange } from '../../health/tz'
 import { planBedtime } from '../../health/engine/planner'
 import { nightsEnding, consistencySd, clockFromNoon } from '../../health/engine/sleep'
-import { wobble as wobbleOf } from '../../health/engine/phases'
 import { COMPARE, SLEEP_VIEW } from '../../health/engine/config'
 import { mean, round } from '../../health/engine/stats'
 import {
   scoreBand, scoreBreakdown, stageStats, vitalVsUsual, weekdayWeekend, midpointFromNoon, chronogram, clockOf,
-  windDownAt, debtNights, durationWords, sleepFactors, lateWorkoutDay, higherLoadDay,
+  windDownAt, debtNights, durationWords,
 } from '../../health/engine/sleepView'
-import useHealthModel, { tz, useCompounds } from './useHealthModel'
+import useHealthModel, { tz } from './useHealthModel'
 import { NotConnected, EmptyState } from './BodyHealthView'
 import { HEALTH_BANDS } from './bands'
 import { Hypnogram, Chronogram, DebtBars, NightCalendar } from './SleepCharts'
+import EveningSheet from '../sleep/EveningSheet'
+import MorningCheck from '../sleep/MorningCheck'
+import NightStrips from './NightStrips'
+import AnalysisScreen from './SleepAnalysis'
+import RestlessnessScreen from './RestlessnessScreen'
+import ApneaScreen from './ApneaScreen'
+import NightmaresScreen from './NightmaresScreen'
+import SoundsScreen, { SoundsRow, useNightSounds, useSoundsLive, useSoundsControl } from './SoundsScreen'
+import useSleepLab from './useSleepLab'
+import SleepSetupCard from './SleepSetup'
+import { useNativeFeed } from '../../native/feed'
+import { recordingMissing, soundsMissed, SOUNDS_MISSED_LINE } from '../../sleep/prompts'
+import { soundsStatus } from '../../native/sleepRuntime'
+import { soundsLine, minutesWords } from '../../sleep/soundsView'
 
 const clock = (ms) => clockOf(clockFromNoon(ms, tz))
 const dayWords = (d, t) => (d === t ? 'Last night' : d === addDays(t, -1) ? 'The night before' : `Night to ${format(parseISO(d), 'EEE d MMM')}`)
@@ -54,6 +67,30 @@ function SleepScreen({ model }) {
   const dates = useMemo(() => [...model.nightBy.keys()].sort(), [model])
   const [date, setDate] = useState(() => (model.nightBy.has(t) ? t : dates.at(-1)))
   const [calendar, setCalendar] = useState(false)
+  const [view, setView] = useState(null) // 'analysis' | 'restless' | 'apnea' | 'nightmares' | 'sounds'
+  const lab = useSleepLab()
+  const restlessOn = useStore((s) => s.sleepSettings.restlessness !== false)
+  const nightExtras = useStore((s) => s.nightExtras)
+  const firstRecorded = useMemo(() => Object.keys(nightExtras).filter((d) => nightExtras[d]?.restless).sort()[0] || null, [nightExtras])
+  const soundsNotice = useSoundsNotice(t, nightExtras)
+  const soundsOn = useStore((s) => !!s.sleepSettings.sleepSounds)
+  const live = useSoundsLive(soundsOn)
+  const control = useSoundsControl(live, null)
+  const openSounds = useNativeFeed((s) => s.openSounds)
+  useEffect(() => {
+    if (!openSounds) return
+    setView('sounds')
+    useNativeFeed.setState({ openSounds: false })
+  }, [openSounds])
+  const shown = useNightSounds(model, date || dates.at(-1))
+  const today = useNightSounds(model, t)
+  const isLatest = date === dates.at(-1)
+  const lineFor = (n, label, isLast, liveNow) => soundsLine({ enabled: soundsOn, running: !!live?.running, startedAt: live?.startedAt ?? null, sounds: n, label, isLast, live: liveNow, clock })
+  if (view === 'analysis') return <AnalysisScreen lab={lab} onBack={() => setView(null)} />
+  if (view === 'restless') return <RestlessnessScreen lab={lab} onBack={() => setView(null)} />
+  if (view === 'apnea') return <ApneaScreen lab={lab} onBack={() => setView(null)} />
+  if (view === 'nightmares') return <NightmaresScreen lab={lab} onBack={() => setView(null)} />
+  if (view === 'sounds') return <SoundsScreen lab={lab} date={date} label={dayWords(date, t)} isLast={date === t} onBack={() => setView(null)} />
   if (!dates.length || !date) {
     return <div className="card p-4"><p className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>No main sleep recorded yet.</p></div>
   }
@@ -65,11 +102,29 @@ function SleepScreen({ model }) {
   return (
     <Stagger className="space-y-6" data-testid="sleep-view">
       <StaggerItem>
-        <Hero model={model} night={night} date={date} t={t} prev={prev} next={next} setDate={setDate} openCalendar={() => setCalendar(true)} />
+        <MorningCheck notice={soundsNotice}
+          soundsSummary={soundsOn && !soundsNotice ? lineFor(today.n, 'Last night', true, true) : null} onOpenSounds={() => { setDate(t); setView('sounds') }} />
+      </StaggerItem>
+      <StaggerItem><SleepSetupCard model={model} /></StaggerItem>
+      <StaggerItem>
+        <Hero model={model} night={night} date={date} t={t} prev={prev} next={next} setDate={setDate} openCalendar={() => setCalendar(true)} sounds={shown.n} />
       </StaggerItem>
       <StaggerItem className="space-y-2">
         <SectionTitle sub="Awake at the top, deep sleep at the bottom">Through the night</SectionTitle>
-        <section className="card p-4"><Hypnogram night={night} tz={tz} /></section>
+        <section className="card p-4">
+          <Hypnogram night={night} tz={tz} />
+          <NightStrips night={night} overnight={night.overnight} restless={lab.extras.get(date)?.restless}
+            soundSessions={nightExtras[date]?.sounds}
+            noRecording={recordingMissing({ enabled: restlessOn, date, firstRecorded, hasSleep: true, hasRecording: !!lab.extras.get(date)?.restless })}
+            events={(lab.extras.get(date)?.events || []).map((e) => ({ t: e.t, level: lab.extras.get(date)?.rating === 'Likely' ? 'likely' : 'possible', label: `Heart rate +${e.surge} bpm` }))} />
+          <NightFactorsLine feature={lab.featureBy.get(date)} />
+        </section>
+        <SoundsRow line={lineFor(shown.n, dayWords(date, t), date === t, isLatest)} onOpen={() => setView('sounds')}
+          running={!!live?.running} onToggle={typeof __NATIVE__ !== 'undefined' && __NATIVE__ ? control.toggle : null} busy={control.busy} message={control.message} />
+      </StaggerItem>
+      <StaggerItem className="space-y-2">
+        <SectionTitle sub="Your own nights, compared">Sleep Lab</SectionTitle>
+        <LabLinks onOpen={setView} />
       </StaggerItem>
       <StaggerItem className="space-y-2">
         <SectionTitle sub="Each part out of 100">Score breakdown</SectionTitle>
@@ -82,7 +137,7 @@ function SleepScreen({ model }) {
       </StaggerItem>
       <StaggerItem className="space-y-2"><Timing model={model} t={t} /></StaggerItem>
       <StaggerItem className="space-y-2"><DebtAndPlan model={model} t={t} /></StaggerItem>
-      <StaggerItem className="space-y-2"><Factors model={model} t={t} /></StaggerItem>
+      <StaggerItem className="space-y-2"><Factors /></StaggerItem>
       <StaggerItem className="space-y-2">
         <SectionTitle sub="Tap Overlay to add compound lanes">Trends</SectionTitle>
         <Trends model={model} />
@@ -96,9 +151,53 @@ function SleepScreen({ model }) {
   )
 }
 
+/** "Sleep sounds didn't run last night": on, not running now, and nothing came in for this morning. */
+function useSoundsNotice(t, nightExtras) {
+  const ss = useStore((s) => s.sleepSettings)
+  const [running, setRunning] = useState(null)
+  useEffect(() => {
+    let live = true
+    if (ss.sleepSounds) soundsStatus().then((r) => { if (live) setRunning(!!r?.running) })
+    return () => { live = false }
+  }, [ss.sleepSounds])
+  const firstNight = useMemo(() => Object.keys(nightExtras).filter((d) => nightExtras[d]?.sounds?.length).sort()[0] || null, [nightExtras])
+  if (running == null) return null
+  const missed = soundsMissed({ enabled: !!ss.sleepSounds, onSince: ss.soundsOnSince || firstNight, today: t, running, recordedTonight: !!nightExtras[t]?.sounds?.length })
+  return missed ? SOUNDS_MISSED_LINE : null
+}
+
+/** "2 drinks, last 9:40 pm · Temazepam 10 mg 9:15 pm · Magnesium 0.4 g" */
+function NightFactorsLine({ feature }) {
+  if (!feature?.line?.length) return null
+  return <p className="mt-2 text-xs font-medium tabular-nums" style={{ color: 'var(--text-2)' }} data-testid="night-factors">{feature.line.join(' · ')}</p>
+}
+
+const LAB_LINKS = [
+  ['analysis', 'Analysis', 'What helps and what hurts your sleep'],
+  ['apnea', 'Apnea screen', 'STOP-BANG and overnight breathing signals'],
+  ['nightmares', 'Nightmares', 'Estimated from heart rate surges, checked against your answers'],
+  ['restless', 'Restlessness', 'Movement through the night, from the Watch'],
+]
+
+function LabLinks({ onOpen }) {
+  return (
+    <section className="card rows p-0" data-testid="lab-links">
+      {LAB_LINKS.map(([id, title, sub]) => (
+        <button key={id} onClick={() => onOpen(id)} className="flex w-full items-center gap-2 px-4 py-3 text-left" data-testid={`lab-open-${id}`}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-black">{title}</span>
+            <span className="block text-xs font-medium" style={{ color: 'var(--text-3)' }}>{sub}</span>
+          </span>
+          <ChevronRight size={16} style={{ color: 'var(--text-3)' }} />
+        </button>
+      ))}
+    </section>
+  )
+}
+
 // -------------------------------------------------------------------- hero
 
-function Hero({ model, night, date, t, prev, next, setDate, openCalendar }) {
+function Hero({ model, night, date, t, prev, next, setDate, openCalendar, sounds }) {
   const perf = model.sleepScore(date)
   const band = scoreBand(perf?.score)
   return (
@@ -123,6 +222,11 @@ function Hero({ model, night, date, t, prev, next, setDate, openCalendar }) {
           <p className="text-sm font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>of your {model.needH} h</p>
           <p className="mt-3 text-sm font-bold tabular-nums" data-testid="sleep-times">{clock(night.start)} to {clock(night.end)}</p>
           <p className="text-xs font-medium" style={{ color: 'var(--text-3)' }}>{night.sourceName || 'Apple Health'}</p>
+          {sounds && (
+            <p className="mt-1 text-xs font-bold tabular-nums" style={{ color: 'var(--text-2)' }} data-testid="hero-snoring">
+              {sounds.snoringMin > 0 ? `Snoring ${minutesWords(sounds.snoringMin)}` : 'No snoring heard'}
+            </p>
+          )}
         </div>
       </div>
       {!night.hasStages && <p className="mt-4 text-xs font-medium" style={{ color: 'var(--text-3)' }}>No sleep stages from this source; the score leaves that part out.</p>}
@@ -350,62 +454,30 @@ function DebtAndPlan({ model, t }) {
 
 // ------------------------------------------------- what affects your sleep
 
-function Factors({ model, t }) {
-  const habits = useStore((s) => s.habits)
-  const habitLogs = useStore((s) => s.habitLogs)
-  const doseLogs = useStore((s) => s.doseLogs)
-  const compounds = useCompounds()
-  const rows = useMemo(() => {
-    const days = dateRange(addDays(t, -365), addDays(t, -1))
-    const next = (d) => addDays(d, 1)
-    const factors = [
-      { key: 'late', label: 'Late workouts', phrase: 'days with a workout ending within 3 h of bedtime', inGroup: lateWorkoutDay(model.sessions, model.nightBy) },
-      { key: 'load', label: 'Higher-load training days', phrase: 'higher-load training days', inGroup: (d) => higherLoadDay(model.load, d) },
-      ...compounds.filter((c) => doseLogs.some((l) => l.peptideId === c.id)).map((c) => {
-        const dosed = new Set(doseLogs.filter((l) => l.peptideId === c.id).map((l) => l.date))
-        const onIt = (d) => (c.runs || []).some((r) => r.startedOn <= d && (!r.endedOn || r.endedOn >= d))
-        return { key: `dose:${c.id}`, label: `${c.name} dose days`, phrase: `days with a ${c.name} dose`, inGroup: (d) => (dosed.has(d) ? true : onIt(d) ? false : null) }
-      }),
-      ...habits.map((h) => ({
-        key: `habit:${h.id}`, label: h.name, phrase: `days with ${h.name}`,
-        inGroup: (d) => { const log = habitLogs[d]; return log && Object.keys(log).length ? log[h.id] === true : null },
-      })),
-    ]
-    const scorePts = [...model.nightBy.keys()].map((d) => ({ date: d, value: model.sleepScore(d)?.score })).filter((p) => p.value != null)
-    const deepPts = [...model.nightBy.values()].filter((n) => n.hasStages).map((n) => ({ date: n.date, value: n.deepMin }))
-    const hrvPts = [...model.series.hrv.entries()].map(([date, value]) => ({ date, value }))
-    const outcomes = [
-      { key: 'sleepScore', label: 'Sleep score', unit: '', dp: 0, wobble: wobbleOf(scorePts, 'sleepScore', t).value, fn: (d) => model.sleepScore(next(d))?.score ?? null },
-      { key: 'deepSleep', label: 'Deep sleep', unit: 'min', dp: 0, wobble: wobbleOf(deepPts, 'deepSleep', t).value, fn: (d) => { const n = model.nightBy.get(next(d)); return n?.hasStages ? n.deepMin : null } },
-      { key: 'hrv', label: 'Next-morning HRV', unit: 'ms', dp: 0, wobble: wobbleOf(hrvPts, 'hrv', t).value, fn: (d) => model.series.hrv.get(next(d)) ?? null },
-    ]
-    return sleepFactors({ days, factors, outcomes })
-  }, [model, t, habits, habitLogs, doseLogs, compounds])
+/** The evening sheet's entry point; the comparisons themselves are in Sleep › Analysis. */
+function Factors() {
+  const [open, setOpen] = useState(false)
+  // the evening prompt's Log button
+  const openEvening = useNativeFeed((s) => s.openEvening)
+  useEffect(() => {
+    if (!openEvening) return
+    setOpen(true)
+    useNativeFeed.setState({ openEvening: false })
+  }, [openEvening])
   return (
     <>
-      <SectionTitle sub={`Nights after each, against nights without. Needs ${SLEEP_VIEW.minPerGroup} nights in each group.`}>What goes with your sleep</SectionTitle>
+      <SectionTitle sub="Drinks, meals and the rest of the evening. All optional.">This evening</SectionTitle>
       <section className="card rows p-0" data-testid="sleep-factors">
-        {rows.map((r) => (
-          <div key={r.key} className="px-4 py-3" data-testid="sleep-factor" data-enough={r.enough ? '1' : '0'}>
-            <div className="flex items-baseline gap-2">
-              <p className="min-w-0 flex-1 text-sm font-bold">{r.label}</p>
-              {r.gate && <p className="text-xs font-bold tabular-nums" style={{ color: 'var(--text-3)' }} data-testid="factor-gate">{r.gate}</p>}
-            </div>
-            {r.enough && r.results.filter((x) => x.text).map((x) => (
-              <div key={x.key} className="mt-2">
-                <p className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>{x.text}</p>
-                <p className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--text-3)' }}>{x.verdict} · {x.nWith} nights with, {x.nWithout} without</p>
-              </div>
-            ))}
-          </div>
-        ))}
+        <button onClick={() => setOpen(true)} className="flex w-full items-center gap-2 px-4 py-3 text-left" data-testid="log-habits">
+          <span className="min-w-0 flex-1 text-sm font-black">Log this evening</span>
+          <ChevronRight size={16} style={{ color: 'var(--text-3)' }} />
+        </button>
       </section>
-      <p className="px-1 text-[11px] font-medium" style={{ color: 'var(--text-3)' }}>
-        Higher or lower on days with, not because of. {COMPARE.caveat}
-      </p>
+      <EveningSheet open={open} onClose={() => setOpen(false)} />
     </>
   )
 }
+
 
 // ------------------------------------------------------------------ trends
 

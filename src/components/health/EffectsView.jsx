@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import useStore, { todayStr } from '../../store/useStore'
 import Modal from '../ui/Modal'
 import { Stagger, StaggerItem } from '../ui/Motion'
-import { compoundEffects, trackedForEffects, FAMILY_NAME } from '../../health/engine/compoundEffects'
+import { trackedForEffects, FAMILY_NAME } from '../../health/engine/compoundEffects'
+import useComputed from '../../lib/compute/useComputed'
 import { METRIC_INFO, BODY_METRICS } from '../../health/engine/phases'
 import { COMPARE } from '../../health/engine/config'
 import { dailySeries, seriesByFamily } from '../../body/bodySeries'
@@ -14,6 +15,7 @@ import { useBodyInput } from '../../lib/useBody'
 import { useCompounds } from '../../lib/useCompounds'
 import TrendChart from '../charts/TrendChart'
 import useHealthModel from './useHealthModel'
+import SaunaEffectsView from './SaunaEffectsView'
 
 const pretty = (d) => format(parseISO(d), 'd MMM yyyy')
 const short = (d) => format(parseISO(d), 'd MMM')
@@ -154,7 +156,7 @@ export function CompoundEffectsDetail({ compound, fx, input, onBack }) {
           <p className="text-sm font-bold leading-snug">{fx.overlapText}</p>
           <div className="mt-2 space-y-0.5">
             {fx.overlaps.map((o, i) => (
-              <p key={i} className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>{o.name}: {o.kind === 'start' ? 'started' : o.kind === 'stop' ? 'stopped' : 'dose changed'} {pretty(o.date)}</p>
+              <p key={i} className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>{o.name}: {o.cycle ? (o.kind === 'start' ? 'back on cycle' : 'off cycle') : o.kind === 'start' ? 'started' : o.kind === 'stop' ? 'stopped' : 'dose changed'} {pretty(o.date)}</p>
             ))}
           </div>
         </section>
@@ -210,14 +212,31 @@ export default function EffectsView() {
   const input = useEffectInput()
   const t = todayStr()
   const [openId, setOpenId] = useState(null)
-  const list = useMemo(() => trackedForEffects(compounds)
-    .map((c) => ({ c, fx: compoundEffects(c, compounds, input, t) }))
-    .sort((a, b) => (b.fx?.run.start || '').localeCompare(a.fx?.run.start || '')), [compounds, input, t])
+  const saunaCount = useStore((s) => s.saunaSessions.length)
+  // worked out in the compute worker and cached by its input: the last list shows at once
+  const job = useMemo(() => ({ compounds, input, today: t }), [compounds, input, t])
+  const { result, updating } = useComputed('compoundEffects', job)
+  const list = useMemo(() => {
+    const byId = new Map(compounds.map((c) => [c.id, c]))
+    return (result || []).map((x) => ({ c: byId.get(x.id), fx: x.fx })).filter((x) => x.c)
+  }, [result, compounds])
 
   const picked = list.find((x) => x.c.id === openId)
   if (picked?.fx) return <CompoundEffectsDetail compound={picked.c} fx={picked.fx} input={input} onBack={() => setOpenId(null)} />
+  if (openId === 'sauna') {
+    return (
+      <div className="space-y-4" data-testid="effects-sauna">
+        <button onClick={() => setOpenId(null)} className="flex items-center gap-1 text-sm font-bold" style={{ color: 'var(--text-2)' }} data-testid="effects-back"><ChevronLeft size={16} /> All</button>
+        <h2 className="text-2xl font-black tracking-tight">Sauna</h2>
+        <SaunaEffectsView />
+      </div>
+    )
+  }
 
-  if (!list.length) {
+  if (!result && trackedForEffects(compounds).length) {
+    return <div className="card p-5" data-testid="effects-loading"><p className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>Working out the effects…</p></div>
+  }
+  if (!list.length && !saunaCount) {
     return (
       <div className="card p-5" data-testid="effects-empty">
         <p className="text-base font-black">No compounds are tracked yet</p>
@@ -230,8 +249,18 @@ export default function EffectsView() {
     <div className="space-y-3" data-testid="effects-view">
       <p className="px-1 text-sm font-medium leading-relaxed" style={{ color: 'var(--text-2)' }}>
         For each compound, the time before it against the time on it. Shared changes are called out; descriptive only.
+        {updating && <span className="ml-1 text-xs font-bold" style={{ color: 'var(--text-3)' }} data-testid="effects-updating">Updating</span>}
       </p>
       <Stagger className="card rows overflow-hidden">
+        {saunaCount > 0 && (
+          <StaggerItem as="button" onClick={() => setOpenId('sauna')} className="flex w-full items-center gap-3 p-4 text-left" data-testid="effects-compound" data-compound="sauna">
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-black">Sauna</span>
+              <span className="block text-xs font-medium tabular-nums" style={{ color: 'var(--text-3)' }}>{saunaCount} session{saunaCount === 1 ? '' : 's'} · sauna days against days without</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-3)' }} />
+          </StaggerItem>
+        )}
         {list.map(({ c, fx }) => {
           const dose = fx ? laneFor(c.points, c.runs, fx.run.start, fx.run.end).segments.at(-1) : null
           return (

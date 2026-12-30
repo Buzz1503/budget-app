@@ -47,7 +47,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const sheet = () => page.locator('[data-testid="sheet"]').last()
@@ -70,8 +70,8 @@ const closeAll = async () => {
   await page.waitForTimeout(200)
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button:has-text("${label}")`)
@@ -202,7 +202,7 @@ await step('typing into the batch form keeps the field it is typing in on screen
   await closeKeyboard()
   await page.locator('[data-testid="stock-results"] > button').first().click()
   await page.waitForTimeout(600)
-  const field = page.locator('input[aria-label="Lot number"]')
+  const field = page.locator('input[aria-label="Batch"]')
   await field.click()
   await openKeyboard()
   await page.waitForTimeout(700)
@@ -359,13 +359,20 @@ await step('the backfill comes out of the vial, so the run-out date catches up',
   const log = [...s.doseLogs].reverse().find((l) => l.backfilled)
   const open = s.openVials[log.peptideId]
   if (log.movedStock === false) {
-    console.log('  that day ran on a vial since finished — the open vial was left alone, as it should be')
+    console.log('  that day ran on a vial since finished, the open vial was left alone, as it should be')
+    return
+  }
+  // what is left is worked out from the log: a dose dated before the vial was opened is not drawn from it
+  if (open.activatedAt && String(log.loggedAt || log.date) < open.activatedAt) {
+    console.log('  that day is before this vial was opened, so it is left alone, as it should be')
     return
   }
   const p = s.peptides.find((x) => x.id === log.peptideId)
-  const full = p.recon.vialMg
-  if (!(open.remainingMg < full)) throw new Error(`the vial still reads full (${open.remainingMg}/${full} mg)`)
-  console.log(`  ${log.peptideId}: ${open.remainingMg} of ${full} mg left`)
+  const full = open.vialMg || p.recon.vialMg
+  const mg = (l) => (l.unit === 'mcg' ? l.doseValue / 1000 : l.doseValue)
+  const left = full - s.doseLogs.filter((l) => l.peptideId === log.peptideId && l.movedStock !== false && String(l.loggedAt || l.date) >= (open.activatedAt || '')).reduce((n, l) => n + mg(l), 0)
+  if (!(left < full)) throw new Error(`the vial still reads full (${left}/${full} mg)`)
+  console.log(`  ${log.peptideId}: ${left} of ${full} mg left`)
 })
 
 await step('that day now reads as logged rather than missed', async () => {
@@ -405,7 +412,7 @@ await step('"I skipped it" records a decision on that day, not on today', async 
   console.log(`  ${sk.length} skip(s) recorded on ${iso(-1)}`)
 })
 
-await step('a skip never touches the vial — nothing was taken', async () => {
+await step('a skip never touches the vial, nothing was taken', async () => {
   const s = await state()
   const skipped = s.skips.find((k) => k.date === iso(-1))
   if (!s.doseLogs.some((l) => l.date === iso(-1) && l.peptideId === skipped.peptideId)) return
@@ -416,7 +423,7 @@ await step('the catch-up flow can clear a whole run of days at once', async () =
   await more('history')
   await page.waitForTimeout(900)
   const card = page.locator('[data-testid="catch-up-card"]')
-  if (!(await card.count())) { console.log('  nothing left missed — skipped'); return }
+  if (!(await card.count())) { console.log('  nothing left missed, skipped'); return }
   await page.click('[data-testid="catch-up-open"]')
   await page.waitForTimeout(700)
   const days = await page.locator('[data-testid="catch-up-day"]').count()

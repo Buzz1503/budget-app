@@ -20,7 +20,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 let failures = 0
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { failures++; console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
@@ -52,8 +52,8 @@ const reload = async () => {
   await gotIt()
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button[aria-label="${label}"]`)
@@ -168,7 +168,7 @@ await step('1b · each range shows only its own results, and the axes follow the
   for (const [key, years] of [['5Y', 5], ['2Y', 2]]) {
     await page.click(`[data-testid="range-${key}"]`); await page.waitForTimeout(350)
     const expect = within(years)
-    if (expect.length < 2) { console.log(`  ${key}: ${expect.length} result(s) — sparse, skipped here`); continue }
+    if (expect.length < 2) { console.log(`  ${key}: ${expect.length} result(s), sparse, skipped here`); continue }
     const got = await page.locator('[data-testid="graph-point"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-date')))
     if (got.join() !== expect.join()) throw new Error(`${key} draws ${got} but should draw ${expect}`)
     const used = await heightUsed()
@@ -420,7 +420,6 @@ await step('2d · the calendar shows them from their start day and not before', 
 
 const tracker = async () => {
   await nav('Symptoms')
-  await page.click('[data-testid="symptom-tab-reactions"]')
   await page.waitForTimeout(900)
 }
 
@@ -466,16 +465,20 @@ const seedReactions = () => setState(`
   e14: chk(-14, 'mild', ['redness']),
 })
 
-await step('3a · an open reaction sits on Home with site, peptide, days open, severity and Check', async () => {
+// stage 2D: Home is the log only; open reactions sit at the top of Reactions
+await step('3a · an open reaction sits at the top of Reactions with site, peptide, days open, severity and Check', async () => {
   await seedReactions()
   await reload()
   await nav('Home')
+  await page.waitForTimeout(500)
+  if (await page.locator('[data-testid="open-reactions"]').count()) throw new Error('the open-reactions card is still on Home')
+  await nav('Reactions')
   await page.waitForTimeout(800)
   const card = page.locator('[data-testid="open-reactions"]')
-  if (!(await card.count())) throw new Error('no open-reactions card on Home')
+  if (!(await card.count())) throw new Error('no open-reactions card in Reactions')
   const rows = card.locator('[data-testid="open-reaction-row"]')
   const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-record')))
-  if (ids.join() !== 'o1,o2') throw new Error(`rows are ${ids} — a resolved or abandoned reaction is on Home, or one is missing`)
+  if (ids.join() !== 'o1,o2') throw new Error(`rows are ${ids}, a resolved or abandoned reaction is on Home, or one is missing`)
   const first = (await rows.first().innerText()).replace(/\n/g, ' ')
   if (!/abdomen/i.test(first)) throw new Error(`no site in "${first}"`)
   if (!/BPC/i.test(first)) throw new Error(`no peptide in "${first}"`)
@@ -485,7 +488,7 @@ await step('3a · an open reaction sits on Home with site, peptide, days open, s
   const second = (await rows.nth(1).innerText()).replace(/\n/g, ' ')
   if (/improving|worsening|stable/.test(second)) throw new Error(`a direction is shown after a single check: "${second}"`)
   if (!(await rows.first().locator('[data-testid="open-reaction-check"]').count())) throw new Error('no Check action')
-  await noOverflow('Home with an open reaction')
+  await noOverflow('Reactions with an open reaction')
   // the abandoned one was written down, not just hidden
   const s = await state()
   if (!s.reactions.find((r) => r.injectionRecordId === 'x1').abandonedAt) throw new Error('the week-old reaction was not marked abandoned')
@@ -557,10 +560,11 @@ await step('3d · Gone resolves it on the spot', async () => {
   if (await page.locator('[data-testid="open-reaction-row"][data-record="o2"]').count()) throw new Error('a resolved reaction is still on Home')
 })
 
-await step('3e · peptide, co-draw, site, dose and needle are captured at log time, pre-filled and editable', async () => {
+// stage 2D: Supplies is gone; the needle is two plain pickers that start from the last one used
+await step('3e · peptide, co-draw, site, dose and needle are captured at log time; the needle remembers the last one', async () => {
   await setState(`
     s.injectionRecords = []; s.reactions = []
-    s.gearItems = s.gearItems.map((g) => g.category === 'Syringe needles' ? g : g)
+    s.settings = { ...s.settings, lastNeedle: { gauge: '31G', lengthMm: 8 } }
   `)
   await reload()
   await nav('Home')
@@ -572,16 +576,13 @@ await step('3e · peptide, co-draw, site, dose and needle are captured at log ti
   const picker = page.locator('[data-testid="needle-picker"]')
   if (!(await picker.count())) throw new Error('no needle on the log screen')
   const prefilled = await picker.getAttribute('data-needle')
-  if (!prefilled) throw new Error('the needle is not pre-filled from Supplies')
-  const choices = await picker.locator('[data-testid="needle-choice"]').count()
-  // pick a different in-use needle than the pre-filled one, if there is one
-  let chosen = prefilled
-  if (choices > 1) {
-    const other = picker.locator('[data-testid="needle-choice"][data-on="false"]').first()
-    await other.click(); await page.waitForTimeout(250)
-    chosen = await picker.getAttribute('data-needle')
-    if (chosen === prefilled) throw new Error('the needle could not be changed at log time')
-  }
+  if (prefilled !== '31G|8') throw new Error(`the needle is not the last one used (${prefilled})`)
+  // change it at log time: 32G, 6 mm
+  await picker.locator('[data-testid="cf-gauge"]').selectOption('32G')
+  await picker.locator('[data-testid="cf-length"]').selectOption('6')
+  await page.waitForTimeout(250)
+  const chosen = await picker.getAttribute('data-needle')
+  if (chosen !== '32G|6') throw new Error(`the needle could not be changed at log time (${chosen})`)
   await page.click('[data-testid="lob-log-here"]'); await page.waitForTimeout(800)
   const s = await state()
   if (s.injectionRecords.length !== before + 1) throw new Error('no injection record was written')
@@ -589,9 +590,7 @@ await step('3e · peptide, co-draw, site, dose and needle are captured at log ti
   if (!r.peptideId || !r.pinId || r.dose == null || !r.units) throw new Error(`captured ${JSON.stringify({ p: r.peptideId, pin: r.pinId, dose: r.dose, units: r.units })}`)
   if (r.coDraw !== false || !Array.isArray(r.coDrawPeptideIds)) throw new Error('the co-draw flag was not captured')
   if (`${r.needle?.gauge}|${r.needle?.lengthMm}` !== chosen) throw new Error(`stored needle ${JSON.stringify(r.needle)} but chose ${chosen}`)
-  // the in-use list in Supplies is where it came from
-  const inUse = s.gearItems.filter((g) => g.category === 'Syringe needles' && g.status === 'in_use').map((g) => `${g.gauge}|${g.lengthMm}`)
-  if (!inUse.includes(chosen)) throw new Error(`${chosen} is not In use in Supplies (${inUse})`)
+  if (`${s.settings.lastNeedle?.gauge}|${s.settings.lastNeedle?.lengthMm}` !== '32G|6') throw new Error('the choice did not become the next default')
   console.log(`  ${r.peptideId} · ${r.pinId} · ${r.dose} ${r.units} · ${r.needle.gauge} × ${r.needle.lengthMm} mm (pre-filled ${prefilled})`)
 })
 
@@ -684,7 +683,7 @@ await step('3h · Patterns: by peptide, needle and region; rates only from five;
   const bpc = await page.locator('[data-testid="peptide-card-bpc157"]').innerText()
   if (!/6 injections/.test(bpc) || !/1 reaction\b/.test(bpc) || !/17%/.test(bpc)) throw new Error(`bpc157 reads "${bpc.replace(/\n/g, ' ')}"`)
   const ghk = await page.locator('[data-testid="peptide-card-ghkcu"]').innerText()
-  if (!/Not enough data yet/.test(ghk) || /%/.test(ghk)) throw new Error(`ghkcu reads "${ghk.replace(/\n/g, ' ')}" — a rate under five injections`)
+  if (!/Not enough data yet/.test(ghk) || /%/.test(ghk)) throw new Error(`ghkcu reads "${ghk.replace(/\n/g, ' ')}", a rate under five injections`)
   if (!/3 injections/.test(ghk)) throw new Error('the raw count is missing under the threshold')
 
   const tb = await page.locator('[data-testid="peptide-card-tb500"]').innerText()
@@ -741,13 +740,13 @@ await step('3j · a reaction is on the calendar on the day it started', async ()
   }
   await page.click(`[data-testid="cal-cell-${date}"]`); await page.waitForTimeout(800)
   const sheet = await page.locator('[data-testid="day-sheet"]').innerText()
-  if (!/Reaction —/.test(sheet)) throw new Error(`the day sheet reads "${sheet.replace(/\n/g, ' ').slice(0, 200)}"`)
+  if (!/Reaction,/.test(sheet)) throw new Error(`the day sheet reads "${sheet.replace(/\n/g, ' ').slice(0, 200)}"`)
   await closeAll()
   // and not on a day nothing started
   const other = dayOffset(-5)
   if (await page.locator(`[data-testid="cal-cell-${other}"]`).count()) {
     await page.click(`[data-testid="cal-cell-${other}"]`); await page.waitForTimeout(700)
-    if (/Reaction —/.test(await page.locator('[data-testid="day-sheet"]').innerText())) throw new Error('a reaction on the wrong day')
+    if (/Reaction,/.test(await page.locator('[data-testid="day-sheet"]').innerText())) throw new Error('a reaction on the wrong day')
     await closeAll()
   }
 })

@@ -1,71 +1,103 @@
-import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react'
+import ErrorBoundary from './components/ui/ErrorBoundary'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Sun, CalendarDays, LayoutGrid, ChevronLeft, PersonStanding, Moon,
+  Sun, LayoutGrid, ChevronLeft, PersonStanding, Moon, Flame,
 } from 'lucide-react'
 
 import useStore, { onStorageError } from './store/useStore'
 import { haptic } from './lib/feedback'
 import { useVisualViewport, useKeyboardSafeFocus } from './lib/viewport'
 import Home from './components/Home'
-import ProtocolTab from './components/ProtocolTab'
-import CalendarTab from './components/CalendarTab'
-import CalcTab from './components/CalcTab'
-import MixTab from './components/MixTab'
-import SuppliesTab from './components/SuppliesTab'
-import GearTab from './components/GearTab'
-import SettingsTab from './components/SettingsTab'
-import RightNowTab from './components/RightNowTab'
-import SymptomsTab from './components/SymptomsTab'
-import BodyTab from './components/BodyTab'
-import HistoryTab from './components/HistoryTab'
-import SupplementsTab from './components/SupplementsTab'
-import BloodsTab from './components/BloodsTab'
-import ScheduleWizard from './components/ScheduleWizard'
+import useLowStockDot from './lib/useLowStock'
 import MoreHub from './components/MoreHub'
 import Toast from './components/Toast'
+import VialPromptHost from './components/stock/VialPromptHost'
 import UpdatePrompt from './components/UpdatePrompt'
-import ImportScans from './components/ImportScans'
 import { HEALTH_BUILD, HealthBoot, HealthSettings, SleepTab } from './health/ui'
+import { useNativeFeed } from './native/feed'
+import { ShortcutsScreen, NotificationsScreen, WatchScreen, LockSettingsScreen, LockGate } from './native/ui'
 
-// full registry of every screen
+/**
+ * A screen whose code loads on first use. Once loaded (by the prefetch after
+ * Home, or by opening it) it renders directly, without a Suspense round trip.
+ */
+function screen(loader) {
+  let Loaded = null
+  const load = () => loader().then((m) => { Loaded = m.default; return m })
+  const Lazy = lazy(load)
+  function Screen(props) { return Loaded ? <Loaded {...props} /> : <Lazy {...props} /> }
+  Screen.load = load
+  return Screen
+}
+
+const ProtocolTab = screen(() => import('./components/ProtocolTab'))
+const CalendarTab = screen(() => import('./components/CalendarTab'))
+const CalcTab = screen(() => import('./components/CalcTab'))
+const MixTab = screen(() => import('./components/MixTab'))
+const SuppliesTab = screen(() => import('./components/SuppliesTab'))
+const SettingsTab = screen(() => import('./components/SettingsTab'))
+const RightNowTab = screen(() => import('./components/RightNowTab'))
+const ReactionsScreen = screen(() => import('./components/ReactionsScreen'))
+const SaunaTab = screen(() => import('./components/sauna/SaunaTab'))
+const BodyTab = screen(() => import('./components/BodyTab'))
+const HistoryTab = screen(() => import('./components/HistoryTab'))
+const SupplementsTab = screen(() => import('./components/SupplementsTab'))
+const BloodsTab = screen(() => import('./components/BloodsTab'))
+const ImportScans = screen(() => import('./components/ImportScans'))
+const DataReports = screen(() => import('./components/data/DataReports'))
+const ScheduleWizard = screen(() => import('./components/ScheduleWizard'))
+// every lazy screen, for the prefetch after Home. The dev server serves modules
+// one by one, so there they are all asked for straight away and a screen opened
+// early (as the e2e suites do) is not left waiting.
+const SCREEN_LOADERS = [ProtocolTab.load, CalendarTab.load, CalcTab.load, MixTab.load, SuppliesTab.load, SettingsTab.load, RightNowTab.load, ReactionsScreen.load, SaunaTab.load, BodyTab.load, HistoryTab.load, SupplementsTab.load, BloodsTab.load, ImportScans.load, DataReports.load, ScheduleWizard.load]
+if (import.meta.env.DEV) for (const fn of SCREEN_LOADERS) void fn().catch(() => {})
+
+/** While a screen's code loads: a quiet placeholder rather than a blank page. */
+function ScreenLoading() {
+  return <div className="card p-5" aria-busy="true" data-testid="screen-loading"><div className="h-4 w-1/3 rounded-full" style={{ background: 'var(--surface-sunk)' }} /><div className="mt-3 h-3 w-2/3 rounded-full" style={{ background: 'var(--surface-sunk)' }} /></div>
+}
+
+// full registry of every screen. Home is in the first bundle; every other
+// screen loads when it is first opened, so the app starts on less code.
 const SCREENS = {
   today: Home,
   calendar: CalendarTab,
   now: RightNowTab,
   mix: MixTab,
-  symptoms: SymptomsTab,
+  reactions: ReactionsScreen,
   body: BodyTab,
+  sauna: SaunaTab,
   bloods: BloodsTab,
   more: MoreHub,
   protocol: ProtocolTab,
   calc: CalcTab,
   supplies: SuppliesTab,
-  gear: GearTab,
   settings: SettingsTab,
   history: HistoryTab,
   supplements: SupplementsTab,
   scans: ImportScans,
+  reports: DataReports,
   // native app only: compiled out of the web build
-  ...(HEALTH_BUILD ? { health: HealthSettings, sleep: SleepTab } : {}),
+  ...(HEALTH_BUILD ? { health: HealthSettings, sleep: SleepTab, shortcuts: ShortcutsScreen, notifications: NotificationsScreen, watch: WatchScreen, lock: LockSettingsScreen } : {}),
 }
 
-// Primary tabs in the bottom bar; everything else lives under More (Symptoms
-// and Bloods are its first two rows). Sleep reads Apple Health, so it is only
-// in the iPhone app; the web build has four tabs.
+// Primary tabs in the bottom bar; everything else lives under More (Calendar,
+// Reactions, Bloods and Stock are its first rows). Sleep reads Apple Health, so
+// it is only in the iPhone app; the web build has four tabs.
 const PRIMARY = [
   { id: 'today', label: 'Home', icon: Sun },
   { id: 'body', label: 'Body', icon: PersonStanding },
   ...(HEALTH_BUILD ? [{ id: 'sleep', label: 'Sleep', icon: Moon }] : []),
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'sauna', label: 'Sauna', icon: Flame },
   { id: 'more', label: 'More', icon: LayoutGrid },
 ]
 const PRIMARY_IDS = new Set(PRIMARY.map((t) => t.id))
 
 const SUB_TITLES = {
   now: 'Right Now', protocol: 'My protocol', supplies: 'Stock', calc: 'Calculator',
-  mix: 'Mix', settings: 'Settings', history: 'History', supplements: 'Supplements', gear: 'Supplies',
-  health: 'Health', scans: 'Import scans', symptoms: 'Symptoms', bloods: 'Bloods',
+  mix: 'Mix', settings: 'Settings', history: 'History', supplements: 'Supplements',
+  health: 'Health', shortcuts: 'Shortcuts and widgets', notifications: 'Notifications', watch: 'Apple Watch', lock: 'Face ID lock', scans: 'Import scans', reports: 'Backups and reports', reactions: 'Reactions', bloods: 'Bloods', calendar: 'Calendar',
 }
 
 // Screens that were their own destination in an earlier version. Old deep links
@@ -76,6 +108,8 @@ const SUB_TITLES = {
 const ALIASES = {
   schedule: 'protocol', library: 'protocol', inventory: 'supplies', restock: 'supplies',
   insights: 'history', recap: 'history', needle: 'settings',
+  // stage 2D: Symptoms ("how I feel") and Supplies left the app; their data stays stored
+  symptoms: 'reactions', gear: 'more',
 }
 
 export default function App() {
@@ -88,6 +122,47 @@ export default function App() {
   // 'wizard' isn't a screen — it's a modal any screen can ask for.
   const goTo = (id) => (id === 'wizard' ? setWizard(true) : setTab(ALIASES[id] || id))
 
+  // every screen's code, fetched as soon as Home is up, so no later tap waits
+  // on a download; start-up itself only parses Home
+  useEffect(() => {
+    const load = () => { for (const fn of SCREEN_LOADERS) void fn().catch(() => {}) }
+    const id = typeof requestIdleCallback === 'function' ? requestIdleCallback(load, { timeout: 600 }) : setTimeout(load, 300)
+    return () => (typeof cancelIdleCallback === 'function' ? cancelIdleCallback(id) : clearTimeout(id))
+  }, [])
+
+  // iPhone app: a notification tap (Open Stock, Check now) asks for a screen
+  const nativeRoute = useNativeFeed((s) => s.route)
+  useEffect(() => {
+    if (!nativeRoute) return
+    if (nativeRoute === 'count') {
+      setTab('supplies')
+      useNativeFeed.setState({ openCount: true })
+    } else if (nativeRoute === 'sounds') {
+      setTab('sleep')
+      useNativeFeed.setState({ openSounds: true })
+    } else if (nativeRoute === 'evening') {
+      setTab('sleep')
+      useNativeFeed.setState({ openEvening: true })
+    } else if (SCREENS[ALIASES[nativeRoute] || nativeRoute]) setTab(ALIASES[nativeRoute] || nativeRoute)
+    useNativeFeed.setState({ route: null })
+  }, [nativeRoute])
+
+  // A compound set to restart from the floor starts its new on-cycle stretch
+  // there. Checked on opening, on coming back to the app, and through the day,
+  // so it is right across midnight even if the app was never closed.
+  useEffect(() => {
+    const run = () => {
+      useStore.getState().applyCycleRestarts?.()
+      // a mixed vial that has reached the end of its fridge life: asked once
+      useStore.getState().checkVialExpiry?.()
+    }
+    run()
+    const onVisible = () => { if (document.visibilityState === 'visible') run() }
+    document.addEventListener('visibilitychange', onVisible)
+    const id = setInterval(run, 15 * 60 * 1000)
+    return () => { document.removeEventListener('visibilitychange', onVisible); clearInterval(id) }
+  }, [])
+
   // Offered once, unprompted, when there's nothing to track yet.
   useEffect(() => {
     if (peptides.length === 0 && !coachMarks?.['wizard-offered'] && !coachMarks?.['wizard-done']) {
@@ -97,6 +172,7 @@ export default function App() {
   }, [peptides.length, coachMarks, markCoachSeen])
   const [storageError, setStorageError] = useState(false)
   const haptics = useStore((s) => s.settings.haptics)
+  const lowStock = useLowStockDot()
 
   useEffect(() => {
     onStorageError(() => setStorageError(true))
@@ -163,12 +239,13 @@ export default function App() {
             exit={{ opacity: 0, x: -14 }}
             transition={{ duration: 0.18 }}
           >
-            <Suspense fallback={null}><Active goTo={goTo} /></Suspense>
+            <ErrorBoundary key={tab} where={tab}><Suspense fallback={<ScreenLoading />}><Active goTo={goTo} /></Suspense></ErrorBoundary>
           </motion.div>
         </AnimatePresence>
       </main>
 
       {HEALTH_BUILD && <Suspense fallback={null}><HealthBoot /></Suspense>}
+      {__NATIVE__ && <Suspense fallback={null}><LockGate /></Suspense>}
 
       {/* bottom tab bar */}
       <nav
@@ -197,7 +274,11 @@ export default function App() {
               >
                 {/* five across a 390px phone leaves ~76px a column; the label
                     is sized never to wrap */}
-                <Icon size={28} strokeWidth={active ? 2.5 : 2} />
+                <span className="relative">
+                  <Icon size={28} strokeWidth={active ? 2.5 : 2} />
+                  {/* a compound running low: a small dot, the Stock row says which */}
+                  {id === 'more' && lowStock && <i aria-hidden="true" className="absolute -right-0.5 -top-0.5 block h-2 w-2 rounded-full" style={{ background: 'var(--warn)' }} data-testid="more-low-dot" />}
+                </span>
                 <span className="max-w-full truncate text-[10px] font-bold leading-none">{label}</span>
                 {active && <motion.div layoutId="tab-dot" className="mt-0.5 h-1 w-1 rounded-full" style={{ background: 'var(--lime)' }} />}
               </motion.button>
@@ -206,9 +287,10 @@ export default function App() {
         </div>
       </nav>
 
-      <ScheduleWizard open={wizard} onClose={() => setWizard(false)} />
+      {wizard && <Suspense fallback={null}><ScheduleWizard open={wizard} onClose={() => setWizard(false)} /></Suspense>}
 
       <Toast />
+      <VialPromptHost goTo={goTo} />
       <UpdatePrompt />
 
       <AnimatePresence>
@@ -218,7 +300,7 @@ export default function App() {
             className="fixed inset-x-4 top-3 z-[90] rounded-[14px] p-3 text-sm font-semibold"
             style={{ background: 'var(--danger)', color: 'var(--accent-fg)' }}
           >
-            Storage is unavailable — changes may not persist on this device.
+            Storage is unavailable, changes may not persist on this device.
             <button className="ml-2 underline" onClick={() => setStorageError(false)}>Dismiss</button>
           </motion.div>
         )}

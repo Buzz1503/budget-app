@@ -15,7 +15,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const waitText = async (re, timeout = 20000) => {
   const start = Date.now()
@@ -39,8 +39,8 @@ const MORE_LINK = {
     Wizard: 'text=Add, remove or edit anything I take',
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   if (PRIMARY_TABS.has(label)) {
     await page.click(`nav button[aria-label="${label}"]`)
@@ -154,7 +154,7 @@ await step('vials to order come from real burn-rate over the horizon', async () 
   const doseMg = unit === 'mcg' ? Number(dose) / 1000 : Number(dose)
   const neededMg = Number(doses) * doseMg
   const stockMg = s.vials.filter((v) => v.peptideId === 'tesamorelin')
-    .reduce((t, v) => t + v.qtyOnHand * v.vialMg, 0) + (s.openVials.tesamorelin?.remainingMg || 0)
+    .reduce((t, v) => t + v.qtyOnHand * v.vialMg, 0) + (s.openVials.tesamorelin?.vialMg || 0)
   const expect = Math.max(0, Math.ceil((neededMg - stockMg) / p.recon.vialMg))
   const qty = Number((shown.match(/−\s*(\d+)\s*\+/) || [])[1])
   if (qty !== expect) throw new Error(`suggests ${qty} vials, arithmetic says ${expect} (${neededMg} mg needed, ${stockMg} on hand)`)
@@ -264,7 +264,7 @@ await step('quantities are editable and tick off as ordered', async () => {
 })
 await page.screenshot({ path: `${SHOT}/v12-01-restock.png`, fullPage: true })
 
-await step('an expected delivery silences the low-stock alert and reaches the calendar', async () => {
+await step('an expected delivery answers low stock and reaches the calendar export', async () => {
   // Tesamorelin is the soonest to run out, so it drives a Home alert
   const row = rowFor('Tesamorelin')
   await row.locator('button:has-text("Add expected delivery")').click()
@@ -281,24 +281,11 @@ await step('an expected delivery silences the low-stock alert and reaches the ca
   const s = await state()
   if (s.restock.delivery['vial:tesamorelin'] !== soon) throw new Error('delivery date did not persist')
 
+  // stage 2D: low stock is a dot on More and on the Stock row, not a Home alert;
+  // an order arriving in time answers it, so Tesamorelin no longer counts as low
   await nav('Home')
-  // v15 moved the standing alerts off the main column into the bell
-  const bell = page.locator('[data-testid="alert-bell"]')
-  await bell.waitFor({ timeout: 15000 })
-  await bell.click()
-  await page.waitForTimeout(500)
-  // v21 reworded this off the sealed shelf: "~N weeks of X left across your
-  // vials — reorder", with the delivery line replacing it once one is expected.
-  await waitText(/of Tesamorelin left|delivery expected/, 15000)
   const home = await page.textContent('body')
-  if (!new RegExp(`delivery expected ${soon}`).test(home)) {
-    const shown = await page.evaluate(() => [...document.querySelectorAll('[data-testid="alert-panel"] button')]
-      .map((b) => b.textContent.trim()).filter((x) => /runs out|expire|delivery/i.test(x)))
-    throw new Error(`no delivery on the Home alert (eta ${soon}) — alerts read: ${JSON.stringify(shown)}`)
-  }
-  if (/of Tesamorelin left across your vials — reorder/.test(home)) throw new Error('the plain restock nag is still there')
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(400)
+  if (/of Tesamorelin left/.test(home)) throw new Error('a low-stock alert is still on Home')
 
   // and it rides along in the calendar export
   await nav('Settings')
@@ -315,7 +302,7 @@ await step('an expected delivery silences the low-stock alert and reaches the ca
   if (!new RegExp(`DTSTART;VALUE=DATE:${soon.replace(/-/g, '')}`).test(text)) {
     throw new Error('the delivery event is on the wrong date')
   }
-  console.log(`  delivery ${soon} shows on Home and in the .ics`)
+  console.log(`  delivery ${soon} is in the .ics`)
 })
 
 // ================= 2 · WIZARD =================
@@ -368,7 +355,7 @@ await step('a reference-only compound gets a ladder built from its stated range'
   if (!/Reference range: 100–300 mcg/.test(body)) throw new Error(`range not quoted: ${body.slice(0, 200)}`)
   const vals = await wiz('input[inputmode="decimal"], input[inputmode="numeric"]').evaluateAll((els) => els.map((e) => e.value))
   if (vals[0] !== '100' || vals[1] !== '300') throw new Error(`ladder should be 100→300, got ${vals.slice(0, 2)}`)
-  if (!/typical default — check your actual vial/.test(body)) throw new Error('the generic vial is not labelled as a default')
+  if (!/typical default, check your actual vial/.test(body)) throw new Error('the generic vial is not labelled as a default')
 })
 
 await step('a TX compound gets no dose at all, only the reason', async () => {
@@ -417,7 +404,7 @@ await step('review saves the changes without wiping anything else', async () => 
   else { await wiz('button:has-text("Review")').click(); await page.waitForTimeout(400) }
   await wiz('button:has-text("Save my protocol")').waitFor({ timeout: 15000 })
   const review = await modal().textContent()
-  if (!/updates existing/.test(review)) throw new Error(`review does not flag existing entries — got: ${review.slice(0, 300)}`)
+  if (!/updates existing/.test(review)) throw new Error(`review does not flag existing entries, got: ${review.slice(0, 300)}`)
   await wiz('button:has-text("Save my protocol")').click()
   await waitText(/saved|removed|Nothing changed/i, 15000)
   await wiz('button:text-is("Done")').click()

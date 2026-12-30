@@ -170,13 +170,14 @@ export interface Projection {
  * When the goal would be reached at the pace of the last 28 days (a least-
  * squares line through the readings). Always an estimate.
  */
-export function projectGoal(series: Array<{ date: string; value: number }>, goal: number | null | undefined, today: string, { windowDays = 28, unit = 'kg' }: { windowDays?: number; unit?: string } = {}): Projection | null {
+export function projectGoal(series: Array<{ date: string; value: number }>, goal: number | null | undefined, today: string, { windowDays = 28, unit = 'kg', current: now = null }: { windowDays?: number; unit?: string; current?: number | null } = {}): Projection | null {
   if (goal == null || !Number.isFinite(goal)) return null
   const from = fromNum(dayNum(today) - (windowDays - 1))
   const win = series.filter((p) => p.date >= from && p.date <= today)
   if (win.length < 3) return { status: 'insufficient', perWeek: null, date: null, words: `Needs a few more readings in the last ${windowDays} days.` }
   const slope = slopePerDay(win) as number
-  const current = win[win.length - 1].value
+  // where you are now is the headline reading when one is given; the pace is the trend over the window
+  const current = now ?? win[win.length - 1].value
   const gap = goal - current
   const perWeek = r2(slope * 7)
   if (Math.abs(gap) < 0.05) return { status: 'reached', perWeek, date: null, words: 'At your goal.' }
@@ -188,22 +189,38 @@ export function projectGoal(series: Array<{ date: string; value: number }>, goal
 
 // ----------------------------------------------------------- weekly change
 
-export interface WeekBar { weekStart: string; mean: number | null; change: number | null }
+export interface WeekBar {
+  weekStart: string
+  mean: number | null
+  /** weigh-ins that week */
+  count: number
+  /** this week's mean against the week before, or null (a dash) when the week has under 2 weigh-ins or the week before has none */
+  change: number | null
+}
 
-/** The last 12 weeks (Monday to Sunday): each week's mean and its change from the week before. */
-export function weeklyBars(series: Array<{ date: string; value: number }>, today: string, weeks = 12): WeekBar[] {
+/**
+ * The last `weeks` weeks (Monday to Sunday): each week's mean and its change
+ * from the week before. A week needs at least 2 weigh-ins to draw a bar; the
+ * week before only needs one reading to compare against.
+ */
+export function weeklyBars(series: Array<{ date: string; value: number }>, today: string, weeks = 12, minReadings = 2): WeekBar[] {
   const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7
   const thisMonday = dayNum(today) - dow
   const starts = Array.from({ length: weeks + 1 }, (_, i) => thisMonday - (weeks - i) * 7)
-  const means = starts.map((s) => {
+  const stats = starts.map((s) => {
     const pts = series.filter((p) => dayNum(p.date) >= s && dayNum(p.date) < s + 7)
-    return pts.length ? pts.reduce((a, p) => a + p.value, 0) / pts.length : null
+    return { count: pts.length, mean: pts.length ? pts.reduce((a, p) => a + p.value, 0) / pts.length : null }
   })
-  return starts.slice(1).map((s, i) => ({
-    weekStart: fromNum(s),
-    mean: means[i + 1] == null ? null : r2(means[i + 1] as number),
-    change: means[i + 1] != null && means[i] != null ? r2((means[i + 1] as number) - (means[i] as number)) : null,
-  }))
+  return starts.slice(1).map((s, i) => {
+    const cur = stats[i + 1]
+    const prev = stats[i]
+    return {
+      weekStart: fromNum(s),
+      mean: cur.mean == null ? null : r2(cur.mean),
+      count: cur.count,
+      change: cur.count >= minReadings && cur.mean != null && prev.mean != null ? r2(cur.mean - prev.mean) : null,
+    }
+  })
 }
 
 // ------------------------------------------------------------ helpers

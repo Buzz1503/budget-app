@@ -179,10 +179,14 @@ export function vialOnDate(peptideId, dateStr, { openVials = {}, finishedVials =
   if (finished) {
     return { where: 'finished', batchId: finished.batchId || null, vialMg: finished.vialMg ?? null, movesStock: false }
   }
-  if (open && !open.finished && (!openedOn || dateStr >= openedOn)) {
+  // the open vial counts every dose logged from the moment it was opened, and a
+  // backfilled dose is dated noon of its day: so that is the comparison
+  const noon = new Date(`${dateStr}T12:00:00`).toISOString()
+  const before = open?.activatedAt ? noon < open.activatedAt : !!openedOn && dateStr < openedOn
+  if (open && !open.finished && !before) {
     return { where: 'current', batchId: open.batchId || null, vialMg: open.vialMg ?? null, movesStock: !open.unlinked }
   }
-  if (open && !open.finished && openedOn && dateStr < openedOn) {
+  if (open && !open.finished && before) {
     return { where: 'before', batchId: null, vialMg: null, movesStock: false }
   }
   return { where: 'none', batchId: null, vialMg: null, movesStock: false }
@@ -193,7 +197,7 @@ export function stockNote(v) {
   if (v.where === 'current') return 'Comes out of the vial you have open, so your run-out date catches up too.'
   if (v.where === 'finished') return 'That day was on a vial you have since finished, so your open vial is left alone.'
   if (v.where === 'before') return 'You hadn\'t opened this vial yet on that day, so your open vial is left alone.'
-  return 'No vial recorded for that day, so there is nothing to take it out of — the dose is still logged.'
+  return 'No vial recorded for that day, so there is nothing to take it out of, the dose is still logged.'
 }
 
 /**

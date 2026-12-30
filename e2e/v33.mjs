@@ -20,7 +20,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 let failures = 0
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { failures++; console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const closeAll = async () => {
@@ -30,8 +30,8 @@ const closeAll = async () => {
   }
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button:has-text("${label}")`)
@@ -50,59 +50,11 @@ if (await gotIt.count()) { await gotIt.click(); await page.waitForTimeout(700) }
 
 // ================================================== 1 · the cycle line
 
-await step('1 · cycled compounds carry a cycle line, uncycled ones do not', async () => {
-  const rows = await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('peptide-command-center')).state
-    const cycled = new Set(s.peptides.filter((p) => p.cycleOnDays && p.cycleOffDays).map((p) => p.name))
-    return [...document.querySelectorAll('[data-testid="log-row"]')].map((r) => ({
-      name: r.getAttribute('aria-label').replace(/^Log |^| logged$/g, '').trim(),
-      hasLine: !!r.querySelector('[data-testid="cycle-line"]'),
-      line: r.querySelector('[data-testid="cycle-line"]')?.textContent?.trim() || null,
-      cycledNames: [...cycled],
-    }))
-  })
-  if (!rows.length) throw new Error('no dose rows on Home')
-  const withLine = rows.filter((r) => r.hasLine)
-  if (!withLine.length) throw new Error('not one card shows a cycle line')
-  for (const r of withLine) {
-    if (!/^(Day \d+ of \d+|Off · |Starts )/.test(r.line)) throw new Error(`unexpected cycle line: "${r.line}"`)
-  }
-  // an uncycled compound must show nothing extra
-  const uncycled = rows.filter((r) => !r.cycledNames.includes(r.name))
-  for (const r of uncycled) {
-    if (r.hasLine) throw new Error(`${r.name} has no cycle but shows a cycle line`)
-  }
-  console.log(`  ${withLine.length}/${rows.length} cards cycled · e.g. "${withLine[0].line}"`)
-})
-
-await step('1 · the cycle line never wraps and never pushes Log down', async () => {
-  const bad = await page.evaluate(() => {
-    const out = []
-    for (const line of document.querySelectorAll('[data-testid="cycle-line"]')) {
-      const span = line.querySelector('span')
-      if (!span) continue
-      // one line of text, and nothing clipped off the end of it
-      const lines = Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight))
-      if (lines > 1) out.push(`wraps: ${span.textContent}`)
-      if (span.scrollWidth > span.clientWidth + 1) out.push(`clipped: ${span.textContent}`)
-    }
-    return out
-  })
-  if (bad.length) throw new Error(bad.join(' | '))
+// stage 2D: the cycle line left Home's rows (the compound page still has the cycle)
+await step('1 · Home rows carry no cycle line, and nothing overflows', async () => {
+  if (await page.locator('[data-testid="cycle-line"]').count()) throw new Error('a cycle line is still on a Home row')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth)
   if (overflow > 391) throw new Error(`horizontal overflow: ${overflow}px`)
-})
-
-await step('1 · tapping the cycle line opens the compound, not a dose', async () => {
-  const line = page.locator('[data-testid="cycle-line"]').first()
-  const before = (await state()).doseLogs.length
-  await line.click()
-  await page.waitForTimeout(900)
-  if (!(await page.locator('[data-testid="compound-sheet"]').count())) {
-    throw new Error('the compound page did not open')
-  }
-  if ((await state()).doseLogs.length !== before) throw new Error('tapping the cycle line logged a dose')
-  await closeAll()
 })
 
 await step('1 · tapping anywhere else still logs', async () => {
@@ -202,7 +154,7 @@ await step('2 · missed doses are a quiet line, not a red alert', async () => {
     const tone = await quiet.evaluate((el) => getComputedStyle(el.querySelector('span')).color)
     console.log(`  quiet line present, ${tone}`)
   } else {
-    console.log('  (nothing missed — no line to show)')
+    console.log('  (nothing missed, no line to show)')
   }
 })
 
@@ -335,8 +287,11 @@ await step('5 · a save from before v30.1 keeps its data and loses only the them
   // v36 adds Minoxidil and Tretinoin to any older save; nothing already on the
   // shelf may change or go
   if (!after.supplements.some((x) => x.id === 'mig-sup' && x.dose === '400 mg')) throw new Error('a supplement already on the shelf changed')
+  // v26 (the Sleep Lab) adds magnesium glycinate and phosphatidylserine, logged
+  // in grams, when the save has neither; everything else stays
   const added = after.supplements.length - seeded.supplements
-  if (added !== 2) throw new Error(`the migration added ${added} supplements, expected the two topicals`)
+  const grams = after.supplements.filter((x) => x.amountUnit === 'g' && String(x.id).startsWith('sup-sleep-')).length
+  if (added !== 2 + grams || grams > 2) throw new Error(`the migration added ${added} supplements, expected the two topicals and ${grams} gram-logged ones`)
   if (after.settings.theme) throw new Error('settings.theme survived the migration')
   if (await page.evaluate(() => document.documentElement.dataset.theme)) throw new Error('the root gained a theme again')
   console.log(`  upgraded from v10: ${after.doseLogs.length} logs, ${after.supplements.length} supplements, theme dropped`)

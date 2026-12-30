@@ -16,7 +16,7 @@ return Buffer.concat([Buffer.from([0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A]),chu
 const PNG = makePng(250, 300)
 
 let fails = 0
-const step = async (n, fn) => { try { await fn(); console.log('PASS', n) } catch (e) { fails++; console.log('FAIL', n, '—', e.message.split('\n')[0]) } }
+const step = async (n, fn) => { try { await fn(); console.log('PASS', n) } catch (e) { fails++; console.log('FAIL', n, '–', e.message.split('\n')[0]) } }
 
 for (const [W, H] of [[390, 844], [375, 667]]) {
   const browser = await chromium.launch({ executablePath: EXE })
@@ -68,8 +68,7 @@ for (const [W, H] of [[390, 844], [375, 667]]) {
     await page.click('[data-testid="adjust-done"]'); await page.waitForTimeout(500)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.waitForSelector('nav button'); await page.waitForTimeout(1600)
-    await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click('[data-testid="more-symptoms"]'); await page.waitForTimeout(600)
-    await page.click('[data-testid="symptom-tab-reactions"]'); await page.waitForTimeout(1500)
+    await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click('[data-testid="more-reactions"]'); await page.waitForTimeout(600)
     const st = await page.getAttribute('[data-testid="site-map"]', 'data-photo')
     if (st !== 'ready') throw new Error(`after restart the map is "${st}"`)
     const src = await page.getAttribute('[data-testid="site-map"] img', 'src')

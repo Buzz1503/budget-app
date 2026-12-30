@@ -21,7 +21,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 let failures = 0
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { failures++; console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const gotIt = async () => {
@@ -51,8 +51,8 @@ const closeAll = async () => {
   }
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button[aria-label="${label}"]`)
@@ -131,7 +131,7 @@ await step('2 · Log here writes the same dose as a quick log, plus the pin', as
   if (!rec.pinId) throw new Error('the record has no pin')
   if (!rec.siteGroup || !rec.side) throw new Error('the record has no group or side')
   for (const k of ['peptideId', 'date', 'doseValue', 'unit', 'insulinUnits', 'route', 'loggedAt']) {
-    if (log[k] === undefined) throw new Error(`the dose log is missing ${k} — not identical to a quick log`)
+    if (log[k] === undefined) throw new Error(`the dose log is missing ${k}, not identical to a quick log`)
   }
   console.log(`  ${log.peptideId} ${log.doseValue}${log.unit} at ${rec.pinId} (${reason.slice(0, 40)})`)
 })
@@ -155,7 +155,6 @@ await step('2b · a quick log records an unsited injection, and Add site attache
   // attaching a site must not create a second record
   const n = after.injectionRecords.length
   await nav('Symptoms')
-  await page.click('[data-testid="symptom-tab-reactions"]')
   await page.waitForTimeout(900)
   await page.click('[data-testid="open-check"]')
   await page.waitForTimeout(800)
@@ -187,7 +186,6 @@ await step('3 · unsited doses count per peptide and not per site', async () => 
 
 await step('6 · the map colours pins and drops colliding chips', async () => {
   await nav('Symptoms')
-  await page.click('[data-testid="symptom-tab-reactions"]')
   await page.waitForTimeout(1000)
   const coloured = await page.locator('[data-testid="site-map"] [data-peptide]:not([data-peptide=""])').count()
   if (!coloured) throw new Error('no pin carries a peptide')
@@ -223,8 +221,9 @@ await step('8 · nothing else on Home moved', async () => {
   if (buttons !== due) throw new Error(`${buttons} Log on body buttons for ${due} due row(s)`)
   const nav6 = await page.locator('nav button').count()
   if (nav6 !== 4) throw new Error(`${nav6} nav buttons`)
-  if (!(await page.locator('[data-testid="recent-sites-card"]').count())) throw new Error('no recent sites card after logging on the body')
-  console.log(`  ${due} due row(s) with the button, recent sites card present, six tabs`)
+  // stage 2D: recent sites live in Reactions, not on Home
+  if (await page.locator('[data-testid="recent-sites-card"]').count()) throw new Error('the recent sites card is still on Home')
+  console.log(`  ${due} due row(s) with the button, four tabs`)
 })
 
 const noise = errors.filter((e) => e.startsWith('console') || e.startsWith('pageerror'))

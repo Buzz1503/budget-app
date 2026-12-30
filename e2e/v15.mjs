@@ -15,7 +15,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const waitText = async (re, timeout = 20000) => {
   const start = Date.now()
@@ -38,8 +38,8 @@ const TAB_MARK = {
   Symptoms: /How are you feeling/i, Body: /How to measure/, More: /Build \/ rebuild my protocol/,
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await page.click(`nav button[aria-label="${label}"]`)
   await waitText(TAB_MARK[label])
@@ -80,7 +80,7 @@ await step('the AM motivation quote is gone, and nothing empty is left behind', 
 // ---------- 2 · Home declutter ----------
 await step('standing nudges are collapsed into one alert bell', async () => {
   await patch(`
-    s.openVials.bpc157 = { remainingMg: 0.2, reconstitutedAt: new Date(Date.now() - 27*86400000).toISOString().slice(0,10) };
+    s.openVials.bpc157 = { peptideId: 'bpc157', vialMg: 5, adjustments: [], reconstitutedAt: new Date(Date.now() - 27 * 86400000).toISOString().slice(0, 10), activatedAt: new Date(Date.now() - 27 * 86400000).toISOString() };
     s.backupMeta = { lastBackupAt: null, lastBackupEntryCount: 0, nudgeDismissedAt: null };
   `)
   await page.reload({ waitUntil: 'networkidle' })
@@ -97,7 +97,7 @@ await step('standing nudges are collapsed into one alert bell', async () => {
   await page.waitForTimeout(400)
   const panel = page.locator('[data-testid="alert-panel"]')
   if (!(await panel.count())) throw new Error('the bell did not expand')
-  if (!/Back up now|expires|runs out/i.test(await panel.textContent())) {
+  if (!/Back up now|expires|runs out|Use by|fridge life/i.test(await panel.textContent())) {
     throw new Error('the panel carries none of the nudges')
   }
   await page.keyboard.press('Escape')
@@ -127,7 +127,7 @@ await step('the dose list leads the screen', async () => {
   })
   if (y == null) throw new Error('no dose content found')
   // v28: display title + the focal metric card sit above the list by design
-  if (y > 340) throw new Error(`the dose content starts ${Math.round(y)}px down — too much above it`)
+  if (y > 340) throw new Error(`the dose content starts ${Math.round(y)}px down, too much above it`)
 })
 
 await step('the mix explanation is behind an info tap', async () => {

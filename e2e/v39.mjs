@@ -88,7 +88,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 let failures = 0
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { failures++; console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { failures++; console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
@@ -123,8 +123,8 @@ const reload = async () => {
   await gotIt()
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button[aria-label="${label}"]`)
@@ -143,7 +143,6 @@ const settings = async () => {
 }
 const tracker = async () => {
   await nav('Symptoms')
-  await page.click('[data-testid="symptom-tab-reactions"]')
   await page.waitForTimeout(800)
 }
 const noOverflow = async (where) => {
@@ -166,8 +165,8 @@ await gotIt()
 await step('1 · a measurement entry can be edited, undone, and is marked Edited', async () => {
   await setState(`
     s.measurements = [
-      { id: 'm-a', date: a.d1, source: 'manual', weight: 80, bodyFat: 20 },
-      { id: 'm-b', date: a.d2, source: 'manual', weight: 82, bodyFat: 21 },
+      { id: 'm-a', date: a.d1, source: 'manual', weight: 80, bodyFat: 20, waist: 95 },
+      { id: 'm-b', date: a.d2, source: 'manual', weight: 82, bodyFat: 21, waist: 96 },
     ]
   `, { d1: dayStr(20), d2: dayStr(5) })
   await reload()
@@ -184,14 +183,16 @@ await step('1 · a measurement entry can be edited, undone, and is marked Edited
   await page.fill('[data-testid="entry-time-input"]', '07:15')
   await page.click('[data-testid="entry-time-done"]')
   await page.fill('[data-testid="entry-note"]', 'after a fast')
-  const weight = page.locator('input[aria-label="Weight in kg"]').first()
-  await weight.fill('79.5')
+  // weight is no longer typed in; the tape value is what an edit changes
+  const waist = page.locator('input[aria-label="Waist in cm"]').first()
+  await waist.fill('94.5')
   await page.click('[data-testid="entry-save"]')
   await page.waitForTimeout(700)
 
   const s = await state()
   const m = s.measurements.find((x) => x.id === 'm-b')
-  if (m.weight !== 79.5) throw new Error(`weight is ${m.weight}, not 79.5`)
+  if (m.waist !== 94.5) throw new Error(`waist is ${m.waist}, not 94.5`)
+  if (m.weight !== 82) throw new Error(`weight changed to ${m.weight}: it is not editable`)
   if (m.time !== '07:15') throw new Error('the time was not saved')
   if (m.note !== 'after a fast') throw new Error('the note was not saved')
   if (!m.editedAt) throw new Error('editedAt was not stamped')
@@ -202,8 +203,8 @@ await step('1 · a measurement entry can be edited, undone, and is marked Edited
   await page.click('[data-testid="toast-undo"]')
   await page.waitForTimeout(600)
   const back = (await state()).measurements.find((x) => x.id === 'm-b')
-  if (back.weight !== 82) throw new Error(`undo left the weight at ${back.weight}`)
-  console.log('  edited, marked, undone back to 82')
+  if (back.waist !== 96) throw new Error(`undo left the waist at ${back.waist}`)
+  console.log('  edited, marked, undone back to 96')
 })
 
 await step('1b · changing the date re-sorts, and the chart follows immediately', async () => {
@@ -250,7 +251,7 @@ await step('2 · Take photo and Choose from library are both offered, and only o
   if (cam !== 'environment') throw new Error('the camera input lost its capture attribute')
 
   const lib = await page.getAttribute('[data-testid="photo-library-input"]', 'capture')
-  if (lib !== null) throw new Error(`the library input carries capture="${lib}" — iOS would open the camera`)
+  if (lib !== null) throw new Error(`the library input carries capture="${lib}", iOS would open the camera`)
   const accept = await page.getAttribute('[data-testid="photo-library-input"]', 'accept')
   if (accept !== 'image/*') throw new Error(`library accept is "${accept}"`)
   const multiple = await page.getAttribute('[data-testid="photo-library-input"]', 'multiple')
@@ -268,7 +269,7 @@ await step('3 · a picked photo with no EXIF date pre-fills today and is highlig
   await page.waitForTimeout(2500)
 
   const rows = await page.locator('[data-testid="import-review"] > div').count()
-  if (rows !== 2) throw new Error(`${rows} rows in the review list, expected 2 — multi-select did not work`)
+  if (rows !== 2) throw new Error(`${rows} rows in the review list, expected 2, multi-select did not work`)
   await noOverflow('import review')
 
   const undated = await page.locator('[data-testid="import-review"] input[data-detected="0"]').count()
@@ -395,7 +396,7 @@ await step('4b · a sideways photo is stored upright, with the rotation baked in
 
   if (!dims) throw new Error('the rotated photo is not in IndexedDB')
   if (dims.type !== 'image/jpeg') throw new Error(`stored as ${dims.type}`)
-  if (!(dims.h > dims.w)) throw new Error(`stored ${dims.w}x${dims.h} — the EXIF rotation was ignored`)
+  if (!(dims.h > dims.w)) throw new Error(`stored ${dims.w}x${dims.h}, the EXIF rotation was ignored`)
   console.log(`  source ${out.src.join('x')} with Orientation 6, stored ${dims.w}x${dims.h}`)
 })
 
@@ -653,7 +654,7 @@ await step('bug1 · the photo actually renders behind the pins, in both views', 
         size: [Math.round(r.width), Math.round(r.height)],
       }
     })
-    if (!img) throw new Error(`${v}: no image element — pins are floating over nothing`)
+    if (!img) throw new Error(`${v}: no image element, pins are floating over nothing`)
     if (!img.src.startsWith('blob:')) throw new Error(`${v}: src is "${img.src.slice(0, 40)}"`)
     if (!img.complete || !img.natural[0]) throw new Error(`${v}: the image never decoded`)
     if (img.size[0] < 10 || img.size[1] < 10) throw new Error(`${v}: image laid out at ${img.size.join('x')}`)
@@ -719,7 +720,7 @@ await step('bug2+3 · the adjust screen is opaque, fits, and nothing is clipped'
           || r.left < box.left - 0.5 || r.right > box.right + 0.5)
         .map((x) => x.id)
     })
-    if (clipped.length) throw new Error(`${v}: ${clipped.length} pin(s) clipped — ${clipped.slice(0, 3).join(', ')}`)
+    if (clipped.length) throw new Error(`${v}: ${clipped.length} pin(s) clipped, ${clipped.slice(0, 3).join(', ')}`)
   }
 
   // the header controls the report said were missing
@@ -871,7 +872,7 @@ await step('14 · two peptides on one pin warn, mark both mixed and leave the sc
   if (!(await card.count())) throw new Error('no card for motsc')
   const text = await card.innerText()
   // v36: four on their own (the mixed one is counted apart, as unable to isolate)
-  if (!/4 injections/i.test(text) || !/1 reaction/i.test(text.split(/plus/i)[0])) throw new Error(`the card reads "${text.replace(/\n/g, ' ')}" — mixed shots were counted`)
+  if (!/4 injections/i.test(text) || !/1 reaction/i.test(text.split(/plus/i)[0])) throw new Error(`the card reads "${text.replace(/\n/g, ' ')}", mixed shots were counted`)
   if (!/unable to isolate/i.test(text)) throw new Error('the mixed shot is not flagged as unable to isolate')
 
   // and the live warning on a fresh mixed log
@@ -1077,7 +1078,7 @@ await step('19 · old Reaction Lab data migrates with nothing lost and the stray
   await reload()
 
   const s = await state()
-  if (s.injectionRecords.length !== 3) throw new Error(`${s.injectionRecords.length} records after migration, expected 3 — data was lost`)
+  if (s.injectionRecords.length !== 3) throw new Error(`${s.injectionRecords.length} records after migration, expected 3, data was lost`)
 
   const one = s.injectionRecords.find((r) => r.id === 'old1')
   if (one.pinId !== 'abd-l-upper-inner') throw new Error(`old1 landed on ${one.pinId}`)

@@ -17,7 +17,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 
 const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name) }
-  catch (e) { console.log('FAIL', name, '—', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
+  catch (e) { console.log('FAIL', name, '–', e.message.split('\n')[0]); errors.push(`step ${name}: ${e.message}`) }
 }
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state)
 const closeAll = async () => {
@@ -27,8 +27,8 @@ const closeAll = async () => {
   }
 }
 const nav = async (label) => {
-  // v46: Symptoms and Bloods moved into More
-  if (label === 'Symptoms' || label === 'Bloods') { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
+  // v46: Symptoms and Bloods moved into More; 2D: Calendar too, and Symptoms is now Reactions
+  if (['Symptoms', 'Bloods', 'Calendar', 'Reactions'].includes(label)) { await closeAll(); await page.click('nav button[aria-label="More"]'); await page.waitForTimeout(500); await page.click(`[data-testid="more-${label === 'Symptoms' ? 'reactions' : label.toLowerCase()}"]`); await page.waitForTimeout(700); return }
 
   await closeAll()
   await page.click(`nav button:has-text("${label}")`)
@@ -44,10 +44,13 @@ const stockRoom = async () => {
   const t = page.locator('[data-testid="stock-view"] button[aria-label="Stock room"]')
   if (await t.count()) { await t.click(); await page.waitForTimeout(700) }
 }
-const groupFor = (name) => page.locator('[data-testid="stock-group"]').filter({ hasText: name }).first()
+// a row opens a vial sheet; the batch rows, prices and the shared vial are in the sheet
+const groupFor = () => page.locator('[data-testid="vial-sheet"]')
 const openGroup = async (name) => {
-  await groupFor(name).locator('button').first().click()
-  await page.waitForTimeout(600)
+  if (await page.locator('[data-testid="sheet"]').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400) }
+  await page.locator('[data-testid="stock-group"]').filter({ hasText: name }).first().click()
+  await page.waitForSelector('[data-testid="vial-sheet"]')
+  await page.waitForTimeout(400)
 }
 
 await page.goto(BASE, { waitUntil: 'networkidle' })
@@ -228,7 +231,7 @@ await step('either profile logging a draw moves the same vial', async () => {
 
 // ================================================ FEATURE 3 · cycle rest
 
-await step('a compound in its rest phase stays on Home, muted and unloggable', async () => {
+await step('a compound in its rest phase is not in today\'s log', async () => {
   // push Semax (6 on / 2 off) into its off-stretch by backdating the start
   await page.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem('peptide-command-center'))
@@ -239,17 +242,14 @@ await step('a compound in its rest phase stays on Home, muted and unloggable', a
   })
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(1200)
-  const group = page.locator('[data-testid="resting-group"]')
-  if (!(await group.count())) throw new Error('no resting group on Home')
-  const row = group.locator('[data-testid="resting-row"]').filter({ hasText: 'Semax' }).first()
-  if (!(await row.count())) throw new Error('Semax is not shown while resting')
-  const txt = await row.textContent()
-  if (!/resting, back in \d+ days?/.test(txt)) throw new Error(`resting row reads: ${txt}`)
-  if (!/part of your stack/.test(txt)) throw new Error('the row does not say it is still on the protocol')
-  if (await row.locator('button:has-text("Log")').count()) throw new Error('a resting row offers a Log button')
-  const opacity = await row.evaluate((el) => getComputedStyle(el).opacity)
-  if (Number(opacity) >= 0.9) throw new Error(`resting row is not muted (opacity ${opacity})`)
-  console.log(`  ${txt.trim()} · opacity ${opacity}`)
+  // stage 2D: Home is today's log only; a resting compound is simply not in it
+  if (await page.locator('[data-testid="resting-group"]').count()) throw new Error('the resting group is still on Home')
+  for (const slot of ['AM', 'PM']) {
+    await page.click(`button[aria-label="${slot}"]`).catch(() => {})
+    await page.waitForTimeout(400)
+    const rows = await page.locator('[data-testid="log-row"]').allTextContents()
+    if (rows.some((r) => /Semax/.test(r))) throw new Error(`Semax is in the ${slot} log while resting`)
+  }
   await page.screenshot({ path: `${SHOT}/v31-resting.png` })
 })
 
@@ -265,17 +265,9 @@ await step('and comes back to the due list on its own when the rest ends', async
   await page.waitForTimeout(1200)
   await page.click('button[aria-label="AM"]').catch(() => {})
   await page.waitForTimeout(700)
-  const resting = page.locator('[data-testid="resting-row"]').filter({ hasText: 'Semax' })
-  if (await resting.count()) throw new Error('Semax is still listed as resting after the rest ended')
-  const body = await page.textContent('body')
-  if (!/Semax/.test(body)) throw new Error('Semax did not come back onto Home')
-  const card = page.locator('main div.p-4').filter({ hasText: 'Semax' }).first()
-  const cycleLine = await card.locator('[data-testid="cycle-line"]').first().textContent()
-  // v30.1 restated this line as "Day 11 of 28" — see the brief
-  if (!/Day \d+ of \d+/.test(cycleLine)) {
-    throw new Error(`Semax's active cycle line reads: ${cycleLine}`)
-  }
-  console.log(`  back on the due list · ${cycleLine.trim()}`)
+  const rows = await page.locator('[data-testid="log-row"]').allTextContents()
+  if (!rows.some((r) => /Semax/.test(r))) throw new Error('Semax did not come back into the log')
+  console.log('  back in the log')
 })
 
 // ============================================== HOME CLEANUP
@@ -319,7 +311,7 @@ await step('the co-draw row sits below the inject cards and lists no compound na
   await nav('Home')
   await page.waitForTimeout(900)
   const row = page.locator('[data-testid="codraw-row"]')
-  if (!(await row.count())) { console.log('  nothing combinable in this slot — skipped'); return }
+  if (!(await row.count())) { console.log('  nothing combinable in this slot, skipped'); return }
   const cards = page.locator('[data-testid="inject-card"], main div.card.rows').first()
   const cardBox = await cards.boundingBox()
   const rowBox = await row.first().boundingBox()
@@ -332,25 +324,13 @@ await step('the co-draw row sits below the inject cards and lists no compound na
   console.log(`  at y=${Math.round(rowBox.y)} (cards start y=${Math.round(cardBox.y)}) · ${txt.trim()}`)
 })
 
-await step('"Tomorrow" replaces the seven-day strip, and carries the doses', async () => {
-  if (await page.locator('[data-testid="next-7-days"]').count()) {
-    throw new Error('the 7-day lookahead is still on Home')
-  }
-  const tm = page.locator('[data-testid="tomorrow"]')
-  if (!(await tm.count())) throw new Error('no Tomorrow section')
-  const rows = tm.locator('[data-testid="tomorrow-row"]')
-  const n = await rows.count()
-  if (n === 0) throw new Error('Tomorrow lists nothing at all')
-  for (let i = 0; i < Math.min(n, 3); i++) {
-    const txt = await rows.nth(i).textContent()
-    if (!/\d/.test(txt)) throw new Error(`a Tomorrow row carries no dose: ${txt}`)
-    console.log(`  ${txt.trim()}`)
-  }
+await step('Home has no look-ahead: no Tomorrow card and no seven-day strip', async () => {
+  if (await page.locator('[data-testid="next-7-days"], [data-testid="tomorrow"]').count()) throw new Error('a look-ahead card is still on Home')
 })
 
 await step('the INJECT header is clear of the rule above it', async () => {
   const h = page.locator('[data-testid="inject-heading"]')
-  if (!(await h.count())) { console.log('  no oral group in this slot, so no header — skipped'); return }
+  if (!(await h.count())) { console.log('  no oral group in this slot, so no header, skipped'); return }
   const pt = await h.evaluate((el) => getComputedStyle(el).paddingTop)
   if (parseFloat(pt) < 20) throw new Error(`the header's top padding is only ${pt}`)
   console.log(`  padding-top ${pt}`)
@@ -369,61 +349,8 @@ await step('the three layers are still separate and nothing cascaded', async () 
 
 // ============================================ every row has a duration
 
-await step('every compound on the shelf carries a duration or says why not', async () => {
-  await page.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem('peptide-command-center'))
-    const add = (id, name, mg, qty) => raw.state.vials.push({ id: 'v-' + id, peptideId: id, name,
-      vialMg: mg, usdPerVial: null, vendor: '', lot: '', drawProfiles: [],
-      qtyPurchased: qty, qtyOnHand: qty, sealedExpiry: '', coaKey: null })
-    add('tb500', 'TB-500', 10, 3)            // no protocol, but the reference doses it
-    add('tirzepatide', 'Tirzepatide', 30, 2) // dose is in a later sentence
-    add('glow', 'GLOW', 70, 1)               // a blend — no single figure
-    add('hcg', 'HCG', 5, 2)                  // IU, not milligrams
-    add('humanin', 'Humanin', 10, 1)         // the reference states none
-    // a nasal route used to be excluded from the runway outright
-    raw.state.peptides = raw.state.peptides.map((p) => (p.id === 'semax' ? { ...p, route: 'Nasal' } : p))
-    localStorage.setItem('peptide-command-center', JSON.stringify(raw))
-  })
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(1200)
-  await stockRoom()
-
-  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="stock-group"]')].map((g) => ({
-    name: (g.querySelector('p')?.textContent || '').trim(),
-    line: g.querySelector('[data-testid="runway"]')?.textContent.replace(/\s+/g, ' ').trim() || null,
-  })))
-  const blank = rows.filter((r) => !r.line)
-  if (blank.length) throw new Error(`${blank.length} row(s) with no duration: ${blank.map((r) => r.name).join(', ')}`)
-  console.log(`  ${rows.length} rows, none blank`)
-
-  const find = (n) => rows.find((r) => r.name.startsWith(n))?.line || ''
-  // your own protocol: a real date to reorder by
-  if (!/left · restock by/.test(find('BPC-157'))) throw new Error(`BPC-157: ${find('BPC-157')}`)
-  // no protocol: an estimate, labelled, with the reference dose shown
-  if (!/left · estimate at 2–2.5 mg 2×\/week/.test(find('TB-500'))) throw new Error(`TB-500: ${find('TB-500')}`)
-  if (!/left · estimate at 10–15 mg weekly/.test(find('Tirzepatide'))) throw new Error(`Tirzepatide: ${find('Tirzepatide')}`)
-  // an estimate never carries a restock-by date — a date is a commitment
-  if (/restock by/.test(find('TB-500'))) throw new Error('an estimate is claiming a restock date')
-  // a nasal bottle gets one now too
-  if (!/left/.test(find('Semax'))) throw new Error(`Semax (nasal): ${find('Semax')}`)
-  // and the three kinds of nothing each say which kind they are
-  if (!/blend, dosed at the vendor/.test(find('GLOW'))) throw new Error(`GLOW: ${find('GLOW')}`)
-  if (!/IU or mL, not milligrams/.test(find('HCG'))) throw new Error(`HCG: ${find('HCG')}`)
-  if (!/states none for this one/.test(find('Humanin'))) throw new Error(`Humanin: ${find('Humanin')}`)
-  for (const n of ['BPC-157', 'TB-500', 'Tirzepatide', 'Semax', 'GLOW', 'HCG', 'Humanin']) {
-    console.log(`  ${n.padEnd(12)} ${find(n)}`)
-  }
-})
-
-await step('no duration is invented for a compound the reference will not dose', async () => {
-  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="stock-group"]')]
-    .map((g) => g.querySelector('[data-testid="runway"]')?.textContent || ''))
-  for (const line of rows) {
-    if (/No dose to measure against/.test(line) && /(day|week|month|year)s? left/.test(line)) {
-      throw new Error(`a refusal and a duration in the same line: ${line}`)
-    }
-  }
-})
+// The Stock screen now forecasts only what is in the protocol, from the real schedule
+// (see v46); the estimate at a reference dose for compounds that are only owned is gone from it.
 
 await page.screenshot({ path: `${SHOT}/v31-stock-runway.png`, fullPage: true })
 await page.screenshot({ path: `${SHOT}/v31-home.png` })

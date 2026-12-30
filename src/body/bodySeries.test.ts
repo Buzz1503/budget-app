@@ -20,20 +20,23 @@ describe('getLatestMeasurement', () => {
     expect(r).toMatchObject({ value: 90.9, source: 'manual', sourceLabel: 'Manual' })
   })
 
-  it('on the same day: scan, then manual, then Withings, then other apps', () => {
+  it('on the same day the headline weight is Scale: Withings, then typed in, then other apps, then an Evolt scan', () => {
     const day = '2026-10-10'
     const all = {
       measurements: [
         { date: day, weight: 92.0 },
-        { date: day, weight: 91.0, source: 'scan' },
+        { date: day, weight: 91.0, source: 'scan', device: 'Evolt 360' },
       ],
       health: [
         { date: day, weight: 93.0, weightSource: 'Withings' },
         { date: day, weight: 94.0, weightSource: 'Renpho' },
       ],
     }
-    expect(getLatestMeasurement('weight', all, T)?.source).toBe('scan')
-    expect(getLatestMeasurement('weight', { ...all, measurements: [all.measurements[0]] }, T)?.source).toBe('manual')
+    expect(getLatestMeasurement('weight', all, T)).toMatchObject({ source: 'withings', value: 93.0 })
+    expect(getLatestMeasurement('weight', { measurements: [all.measurements[1]], health: [] }, T)?.source).toBe('scan')
+    // inside Scale, Withings beats a typed-in weight beats another app
+    expect(getLatestMeasurement('weight', { ...all, measurements: [all.measurements[0]] }, T)).toMatchObject({ source: 'withings', value: 93.0 })
+    expect(getLatestMeasurement('weight', { measurements: [all.measurements[0]], health: [all.health[1]] }, T)).toMatchObject({ source: 'manual', value: 92.0 })
     expect(getLatestMeasurement('weight', { health: all.health }, T)).toMatchObject({ source: 'withings', value: 93.0 })
     expect(getLatestMeasurement('weight', { health: [all.health[1]] }, T)).toMatchObject({ source: 'other', sourceLabel: 'Renpho', value: 94.0 })
   })
