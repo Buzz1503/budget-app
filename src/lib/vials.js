@@ -299,7 +299,7 @@ export function recipeFor(peptide, tState, vialMg, todayStr) {
  *
  * @param reason 'empty' | 'expired' | 'manual' | 'open' (opening one when none is open)
  */
-export function changeVial({ peptide, open, vials = [], doseLogs = [], sharedDraws = [], reason = 'empty', openNext = true, now = new Date(), todayStr }) {
+export function changeVial({ peptide, open, vials = [], doseLogs = [], sharedDraws = [], reason = 'empty', openNext = true, now = new Date(), todayStr, batchId = null }) {
   const peptideId = peptide.id
   const at = now.toISOString()
   const finishedNow = hasOpenVial(open)
@@ -326,7 +326,9 @@ export function changeVial({ peptide, open, vials = [], doseLogs = [], sharedDra
     leftoverMg: reason !== 'expired' && left > EPS ? left : 0,
   } : null
 
-  const batch = openNext ? nextSealedBatch(vials, peptideId) : null
+  // a batch chosen by hand (long press a sealed vial) goes first; otherwise the oldest on the shelf
+  const chosen = batchId ? sealedBatches(vials, peptideId).find((v) => v.id === batchId) : null
+  const batch = openNext ? (chosen || nextSealedBatch(vials, peptideId)) : null
   if (!batch) {
     return {
       finished,

@@ -137,15 +137,15 @@ public struct WatchVialQuestionContent: View {
         VStack(alignment: .leading, spacing: PepitoTheme.Space.s12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 13, weight: .medium)).foregroundStyle(Pal.text2).lineLimit(1)
-                Text("This vial should be about empty. Start a new one?")
+                Text("Vial's done. Opened a new one?")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Pal.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            Button(action: onYes) { Text("Yes") }
+            Button(action: onYes) { Label("Yes", systemImage: "checkmark") }
                 .buttonStyle(WatchPrimaryButtonStyle())
-            Button(action: onStill) { Text("Still some left").lineLimit(1).minimumScaleFactor(0.85) }
+            Button(action: onStill) { Text("Not yet").lineLimit(1).minimumScaleFactor(0.85) }
                 .buttonStyle(WatchSecondaryButtonStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)

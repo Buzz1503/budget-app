@@ -348,16 +348,17 @@ describe('what the snapshot and the notifications say', () => {
     expect(snap.stock.notices.map((n) => n.id)).toEqual(notices.filter((n) => !n.immediate).map((n) => n.id))
   })
 
-  it('plans the Sunday count only while there is something sealed to count, and not once it is done', () => {
-    const sundayMorning = new Date(2026, 9, 11, 9, 0)
+  it('plans the monthly count (first Sunday) only while there is something sealed to count, and not once it is done', () => {
+    const sundayMorning = new Date(2026, 10, 1, 9, 0)
     const counts = (over) => {
       setup(over)
       return stockNotices(state(), { now: sundayMorning }).notices.filter((n) => n.category === 'COUNT')
     }
     expect(counts({})).toHaveLength(1)
-    expect(counts({})[0].id).toBe('pepito.sched.count.2026-10-11')
+    expect(counts({})[0].id).toBe('pepito.sched.count.2026-11-01')
+    expect(stockNotices((setup({}), state()), { now: new Date(2026, 10, 8, 9, 0) }).notices.filter((n) => n.category === 'COUNT')).toEqual([])
     expect(counts({ vials: [] })).toEqual([])
-    expect(counts({ nativeState: { ...state().nativeState, countCheckOn: '2026-10-11' } })).toEqual([])
+    expect(counts({ nativeState: { ...state().nativeState, countCheckOn: '2026-11-01' } })).toEqual([])
     expect(counts({ notificationSettings: { ...state().notificationSettings, countCheck: false } })).toEqual([])
   })
 
@@ -372,7 +373,7 @@ describe('what the snapshot and the notifications say', () => {
 
   it('the question after a log goes out with the same words, as an immediate notice', () => {
     const n = vialChangeNotice({ kind: 'change', peptideId: 'reta', name: 'Retatrutide' }, { now: NOW })
-    expect(n).toMatchObject({ category: 'VIAL_CHANGE', immediate: true, body: 'This vial should be about empty. Start a new one?' })
+    expect(n).toMatchObject({ category: 'VIAL_CHANGE', immediate: true, body: "Vial's done. Opened a new one?" })
     expect(vialChangeNotice({ kind: 'expired', peptideId: 'reta', name: 'Retatrutide' }, { now: NOW }).category).toBe('VIAL_EXPIRED')
   })
 

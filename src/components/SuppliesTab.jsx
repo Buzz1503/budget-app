@@ -79,8 +79,9 @@ export default function SuppliesTab({ goTo }) {
             <h1 className="text-2xl font-black tracking-tight">Stock</h1>
             {view === 'stock' && (
               <InfoButton title="Stock">
-                <p>Sorted by order date. The open vial counts down from your log, so there is nothing to update by hand.</p>
-                <p>Order by is the run-out date less your order lead time. Amber: order within 7 days. Red: out of stock.</p>
+                <p>Most urgent first. The open vial counts down from your log, so there is nothing to update by hand.</p>
+                <p>Tap a sealed vial to open it, hold it to choose which. Plus adds a sealed vial, hold it to add several. Every change has an Undo.</p>
+                <p>Order by is the run-out date less your order lead time. A date that has passed says Overdue.</p>
               </InfoButton>
             )}
           </div>
@@ -108,7 +109,7 @@ export default function SuppliesTab({ goTo }) {
         ))}
       </div>
 
-      {view === 'stock' && <StockRoom goTo={goTo} />}
+      {view === 'stock' && <StockRoom goTo={goTo} onRestock={() => setView('restock')} />}
 
       {view === 'restock' && (<>
       <CoachTip id="supplies-intro" tone="indigo">

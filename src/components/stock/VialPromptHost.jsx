@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import useStore from '../../store/useStore'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Check } from 'lucide-react'
 import Modal from '../ui/Modal'
 
 /** How long the change can be taken back. */
 export const UNDO_SECONDS = 10
 
-export const CHANGE_TEXT = 'This vial should be about empty. Start a new one?'
+export const CHANGE_TEXT = "Vial's done. Opened a new one?"
 export const NO_OPEN_TEXT = 'No vial is open. Start a new one?'
-export const EXPIRED_TEXT = 'Has this vial been thrown out? Start a new one?'
+export const EXPIRED_TEXT = "Past its fridge life. Opened a new one?"
 
 const GHOST = { background: 'var(--surface-sunk)', color: 'var(--text-2)' }
 
@@ -108,28 +110,33 @@ export default function VialPromptHost({ goTo }) {
   }
 
   const pr = prompts[0]
-  if (!pr) return null
+  if (!pr) return <AnimatePresence />
   const expired = pr.kind === 'expired'
   const text = expired ? EXPIRED_TEXT : pr.noOpen ? NO_OPEN_TEXT : CHANGE_TEXT
-  const no = expired ? ['notyet', 'Not yet'] : pr.noOpen ? ['still', 'Not now'] : ['still', 'Still some left']
+  const no = expired ? ['notyet', 'Not yet'] : pr.noOpen ? ['still', 'Not now'] : ['still', 'Not yet']
+  // inline, right where the log was: a bar above the tab bar, one tap to answer
   return (
-    <Modal open onClose={() => answer(pr.id, no[0])} title={pr.name || 'Vial'}>
-      <div className="space-y-4 pb-2" data-testid="vial-prompt" data-kind={pr.kind}>
-        <p className="text-sm leading-relaxed">{text}</p>
-        {prompts.length > 1 && (
-          <p className="text-xs" style={{ color: 'var(--text-3)' }}>{prompts.length - 1} more to answer after this one.</p>
-        )}
-        <div className="flex gap-2">
-          <button onClick={() => answer(pr.id, 'yes')} data-testid="vial-yes"
-            className="btn-primary flex-1 rounded-full py-3 text-sm font-black">
-            Yes
-          </button>
+    <AnimatePresence>
+      <motion.div key={pr.id} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        className="fixed inset-x-0 z-[44] px-3" style={{ bottom: 'calc(var(--nav-h, 92px) + 10px)' }}
+        data-testid="vial-prompt" data-kind={pr.kind}>
+        <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-[14px] p-3"
+          style={{ background: 'var(--surface-solid)', border: '1px solid var(--border)', boxShadow: '0 8px 30px rgba(0,0,0,0.45)' }}>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium" style={{ color: 'var(--text-2)' }}>{pr.name || 'Vial'}{prompts.length > 1 ? ` · ${prompts.length - 1} more after this` : ''}</p>
+            <p className="text-[15px] font-semibold leading-snug">{text}</p>
+          </div>
           <button onClick={() => answer(pr.id, no[0])} data-testid="vial-still"
-            className="flex-1 rounded-full py-3 text-sm font-black" style={GHOST}>
+            className="shrink-0 rounded-full px-3 py-2.5 text-[13px] font-bold" style={GHOST}>
             {no[1]}
           </button>
+          <button onClick={() => answer(pr.id, 'yes')} data-testid="vial-yes" aria-label="Yes"
+            className="btn-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+            <Check size={20} strokeWidth={3} />
+          </button>
         </div>
-      </div>
-    </Modal>
+      </motion.div>
+    </AnimatePresence>
   )
 }

@@ -1827,7 +1827,7 @@ const useStore = create(
        * recorded as waste) or 'manual'. With `openNext: false` the vial is only
        * marked finished, for the odd case where the next one is opened later.
        */
-      startNewVial(peptideId, { reason = 'empty', openNext = true } = {}) {
+      startNewVial(peptideId, { reason = 'empty', openNext = true, batchId = null } = {}) {
         const s = get()
         const peptide = s.peptides.find((x) => x.id === peptideId)
         if (!peptide) return null
@@ -1838,7 +1838,7 @@ const useStore = create(
         const now = new Date()
         const t = todayStr()
         const res = changeVial({
-          peptide, open, vials: s.vials, doseLogs: s.doseLogs, sharedDraws: s.sharedDraws, reason, openNext, now, todayStr: t,
+          peptide, open, vials: s.vials, doseLogs: s.doseLogs, sharedDraws: s.sharedDraws, reason, openNext, now, todayStr: t, batchId,
         })
         const prev = { open: open ?? null, vials: s.vials, vialMg: peptide.recon?.vialMg ?? null, finishedId: res.finished?.id || null }
         set((st) => ({
@@ -1928,11 +1928,7 @@ const useStore = create(
         const sealed = s.vials.filter((v) => v.peptideId === peptideId && (v.qtyOnHand || 0) > 0)
         if (!sealed.length) return null
         const undo = get()._snapshotUndo(['vials', 'openVials', 'finishedVials', 'stockAdjustments', 'vialPrompts', 'lastVialChange', 'peptides'])
-        // a chosen batch goes first in the queue
-        if (batchId && sealed.some((v) => v.id === batchId)) {
-          set((st) => ({ vials: [...st.vials.filter((v) => v.id === batchId), ...st.vials.filter((v) => v.id !== batchId)] }))
-        }
-        const res = get().startNewVial(peptideId, { reason: s.openVials?.[peptideId] ? 'empty' : 'new', openNext: true })
+        const res = get().startNewVial(peptideId, { reason: hasOpenVial(s.openVials?.[peptideId]) ? 'manual' : 'open', openNext: true, batchId })
         if (!res) { undo(); return null }
         // mixed the way the last one was (the compound's reconstitution for this strength), so no recipe sheet
         if (res.opened && !isMyBlend(p)) { get().markVialMixed(peptideId); set({ lastVialChange: null }) }
@@ -1945,7 +1941,7 @@ const useStore = create(
       binAndOpen(peptideId) {
         const s = get()
         const p = s.peptides.find((x) => x.id === peptideId)
-        if (!p || !s.openVials?.[peptideId]) return null
+        if (!p || !hasOpenVial(s.openVials?.[peptideId])) return null
         const undo = get()._snapshotUndo(['vials', 'openVials', 'finishedVials', 'stockAdjustments', 'vialPrompts', 'lastVialChange', 'peptides'])
         const hasSealed = s.vials.some((v) => v.peptideId === peptideId && (v.qtyOnHand || 0) > 0)
         const res = get().startNewVial(peptideId, { reason: 'expired', openNext: hasSealed })

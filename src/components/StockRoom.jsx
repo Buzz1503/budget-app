@@ -18,10 +18,14 @@ import { sizesFor, referencePrice } from '../lib/cost'
 import PickerField from './ui/PickerField'
 import { useStockRows } from '../lib/useStock'
 import {
-  wasteInYear, vialHistory, dosesLeftWords, countRows, countDue, remainingMg, sealedBatches,
-  fridgeLifeDays, orderLeadDays, ORDER_DOT_DAYS,
+  wasteInYear, vialHistory, dosesLeftWords, countRows, remainingMg, sealedBatches,
+  fridgeLifeDays, orderLeadDays,
 } from '../lib/vials'
 import { useNativeFeed } from '../native/feed'
+import { useNav } from '../lib/nav'
+import { sortByUrgency, mayBeOff, monthlyCountDue, orderByWords } from '../lib/stockView'
+import { StockCard, BlendCard, StatusWord } from './stock/VialCard'
+import { EmptyState, Press } from './ui/Interact'
 
 const shortDate = (d) => (d ? format(parseISO(d), 'd MMM') : '')
 const GHOST = { background: 'var(--surface-sunk)', color: 'var(--text-2)' }
@@ -32,19 +36,23 @@ const GHOST = { background: 'var(--surface-sunk)', color: 'var(--text-2)' }
  * when to order by. Nothing here is typed in to keep it right: the open vial
  * counts down from the log, and the question after a log changes the vial.
  */
-export default function StockRoom({ goTo }) {
-  const rows = useStockRows()
+export default function StockRoom({ goTo, onRestock }) {
+  const rawRows = useStockRows()
+  const rows = useMemo(() => sortByUrgency(rawRows), [rawRows])
   const finishedVials = useStore((s) => s.finishedVials)
   const peptides = useStore((s) => s.peptides)
   const vials = useStore((s) => s.vials)
+  const stockAdjustments = useStore((s) => s.stockAdjustments)
   const notif = useStore((s) => s.notificationSettings)
   const lastCount = useStore((s) => s.nativeState?.countCheckOn)
   const openCountFlag = useNativeFeed((s) => s.openCount)
+  const focus = useNav((s) => s.stockFocus)
   const t = todayStr()
 
   const [adding, setAdding] = useState(false)
   const [detailId, setDetailId] = useState(null)
   const [counting, setCounting] = useState(false)
+  const [details, setDetails] = useState(false)
 
   // a notification asked for the count
   useEffect(() => {
@@ -53,142 +61,130 @@ export default function StockRoom({ goTo }) {
     useNativeFeed.setState({ openCount: false })
   }, [openCountFlag])
 
+  // Today's alerts line and its + menu land here: at that compound, or on Add stock
+  useEffect(() => {
+    if (!focus) return
+    useNav.setState({ stockFocus: null })
+    if (focus === 'add') { setAdding(true); return }
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-testid="stock-group"][data-peptide="${CSS.escape(focus)}"]`)
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }, [focus])
+
   // batches for compounds that are not in my protocol: owned, so still listed
   const others = useMemo(() => groupStock(vials, peptides).filter((g) => !g.inStack), [vials, peptides])
   const waste = wasteInYear(finishedVials, t.slice(0, 4))
-  const due = countDue({ now: new Date(), last: lastCount, time: notif?.countTime || '18:00', on: notif?.countCheck !== false })
-  const anySealed = vials.some((v) => (v.qtyOnHand || 0) > 0)
+  // the count is optional and monthly, and only when something may be off
+  const offIds = useMemo(() => mayBeOff({ rows: rawRows, vials, stockAdjustments, lastCount, today: t }), [rawRows, vials, stockAdjustments, lastCount, t])
+  const due = monthlyCountDue({ now: new Date(), last: lastCount, time: notif?.countTime || '18:00', on: notif?.countCheck !== false }) && offIds.size > 0
 
   return (
-    <div className="space-y-4" data-testid="stock-room">
+    <div className="space-y-3" data-testid="stock-room">
       {/* the 29 Dec 2026 stocktake, until it is applied */}
       <StocktakeCard />
-      <div className="flex gap-2">
-        <button onClick={() => setAdding(true)} data-testid="add-stock"
-          className="btn-primary flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-sm font-black">
+      <div className="flex items-center gap-2">
+        <Press onClick={() => setAdding(true)} data-testid="add-stock"
+          className="btn-primary flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-[13px] font-black">
           <Plus size={16} /> Order arrived
-        </button>
-        {anySealed && (
-          <button onClick={() => setCounting(true)} data-testid="open-count"
-            className="rounded-full px-5 py-3 text-sm font-black"
-            style={due ? { background: 'var(--surface-sunk)', color: 'var(--text)' } : GHOST}>
-            {due ? 'Count due' : 'Count'}
-          </button>
+        </Press>
+        {due && (
+          <Press onClick={() => setCounting(true)} data-testid="open-count"
+            className="rounded-full px-4 py-3 text-[13px] font-black" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }}>
+            Count {offIds.size}
+          </Press>
         )}
+        <Press onClick={() => setDetails(true)} data-testid="stock-details-all"
+          className="flex items-center rounded-full px-4 py-3 text-[13px] font-bold" style={GHOST}>
+          Details <ChevronRight size={14} />
+        </Press>
       </div>
 
       {rows.length === 0 && others.length === 0 && (
-        <div className="card p-5 text-center text-sm" style={{ color: 'var(--text-2)' }}>Nothing in stock yet.</div>
+        <EmptyState line="Nothing in stock yet." action="Order arrived" onAction={() => setAdding(true)} />
       )}
 
       <div className="space-y-2" data-testid="stock-groups">
-        {rows.map((r) => (r.blend ? <BlendStockRow key={r.peptideId} row={r} onOpen={() => setDetailId(r.peptideId)} /> : <StockRow key={r.peptideId} row={r} onOpen={() => setDetailId(r.peptideId)} />))}
+        {rows.map((r) => (r.blend
+          ? <BlendCard key={r.peptideId} row={r} onDetails={() => setDetailId(r.peptideId)} />
+          : <StockCard key={r.peptideId} row={r} onDetails={() => setDetailId(r.peptideId)} />))}
         {others.map((g) => (
           <button key={g.peptideId} onClick={() => setDetailId(g.peptideId)} data-testid="stock-group" data-peptide={g.peptideId}
             className="card block w-full p-4 text-left">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold leading-tight">{g.name}</p>
-                <p className="mt-1 text-xs tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
+                <p className="text-[15px] font-semibold leading-tight">{g.name}</p>
+                <p className="mt-1 text-[13px] tabular-nums leading-tight" style={{ color: 'var(--text-2)' }}>
                   {g.vialCount} sealed, not in my protocol
                 </p>
               </div>
-              <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-3)' }} />
+              <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-3)' }} />
             </div>
           </button>
         ))}
       </div>
 
-      <p className="px-1 text-sm font-medium" style={{ color: 'var(--text-3)' }} data-testid="stock-waste">
+      <p className="px-1 text-[13px] font-medium" style={{ color: 'var(--text-3)' }} data-testid="stock-waste">
         Wasted this year: {round(waste.mg, 1)} mg{waste.vials ? ` (${waste.vials} vial${waste.vials === 1 ? '' : 's'})` : ''}
       </p>
+      {!due && offIds.size > 0 && vials.some((v) => (v.qtyOnHand || 0) > 0) && (
+        <button onClick={() => setCounting(true)} className="px-1 text-[13px] font-semibold" style={{ color: 'var(--text-2)' }} data-testid="open-count">
+          Count the shelf
+        </button>
+      )}
 
       <OrderArrivedSheet open={adding} onClose={() => setAdding(false)} />
-      <CountCheck open={counting} onClose={() => setCounting(false)} />
+      <CountCheck open={counting} onClose={() => setCounting(false)} offIds={offIds} />
       <VialSheet peptideId={detailId} onClose={() => setDetailId(null)} goTo={goTo} peptides={peptides} />
+      <StockDetails open={details} onClose={() => setDetails(false)} rows={rows} onRestock={onRestock} onOpen={(id) => { setDetails(false); setDetailId(id) }} />
     </div>
   )
 }
 
 /**
- * A blend made here: the open batch's liquid level and doses left, how many
- * more batches its parts can make, and Mix a new batch (with the recipe).
+ * Every compound's dates and costs in one list: run-out, order by, cost per
+ * dose; and the way to the restock list.
  */
-function BlendStockRow({ row: r, onOpen }) {
-  const mix = useStore((s) => s.mixBlendBatch)
-  const level = r.open && r.vialMg ? Math.max(0, Math.min(1, r.openRemainingMg / r.vialMg)) : 0
+function StockDetails({ open, onClose, rows, onRestock, onOpen }) {
+  const vials = useStore((s) => s.vials)
+  const m = useMoney()
   return (
-    <div className="card p-4" data-testid="stock-group" data-peptide={r.peptideId} data-blend="true">
-      <button onClick={onOpen} className="block w-full text-left">
-        <div className="flex items-center gap-3">
-          <p className="min-w-0 flex-1 truncate text-[17px] font-semibold">{r.name}</p>
-          <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }}>My blend</span>
-          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-3)' }} />
+    <Modal open={open} onClose={onClose} title="Stock details">
+      <div className="space-y-3 pb-2" data-testid="stock-details-sheet">
+        <div className="rows">
+          {rows.filter((r) => !r.untracked).map((r) => {
+            const batch = vials.find((v) => v.peptideId === r.peptideId && v.usdPerVial)
+            const perDose = batch && r.vialMg && r.peptide ? costPerDose(batch, r.peptide, r) : null
+            return (
+              <button key={r.peptideId} onClick={() => onOpen(r.peptideId)} className="flex w-full items-center gap-3 py-3 text-left" data-testid="stock-details-row">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{r.name}</span><StatusWord row={r} /></span>
+                  <span className="num block text-[13px]" style={{ color: 'var(--text-2)' }}>
+                    {r.runOutDate ? `Runs out ${shortDate(r.runOutDate)}` : 'No run-out date'}
+                    {orderByWords(r, shortDate) ? ` · ${orderByWords(r, shortDate)}` : ''}
+                    {perDose != null ? ` · ${m.fmt(m.vial(perDose))} a dose` : ''}
+                  </span>
+                </span>
+                <ChevronRight size={15} style={{ color: 'var(--text-3)' }} />
+              </button>
+            )
+          })}
         </div>
-        <div className="mt-2 flex items-center gap-3">
-          {/* the open batch's liquid level */}
-          <span className="relative h-10 w-5 shrink-0 overflow-hidden rounded-[6px]" style={{ background: 'var(--surface-sunk)' }} aria-hidden="true" data-testid="blend-level">
-            <span className="absolute inset-x-0 bottom-0" style={{ height: `${level * 100}%`, background: 'var(--series-sleep, var(--text-2))', opacity: 0.8 }} />
-          </span>
-          <span className="min-w-0 flex-1">
-            {r.open
-              ? <span className="text-[15px] font-semibold tabular-nums">{r.dosesLeft ?? 0} {r.dosesLeft === 1 ? 'dose' : 'doses'} left in this batch</span>
-              : <span className="text-[15px] font-semibold">No batch mixed</span>}
-            <span className="block text-sm font-medium tabular-nums" style={{ color: r.canMix ? 'var(--text-2)' : 'var(--warn)' }} data-testid="blend-can-mix">
-              {r.canMix ? `Can mix ${r.canMix} more from stock` : 'Not enough of a part in stock to mix another'}
-            </span>
-          </span>
-        </div>
-        {r.expiry?.showUseBy && <p className="mt-1 text-sm font-medium tabular-nums" style={{ color: r.expiry.expired ? 'var(--danger)' : 'var(--warn)' }}>{r.expiry.useBy}</p>}
-      </button>
-      <button onClick={() => mix(r.peptideId)} disabled={!r.canMix} className="mt-3 w-full rounded-full py-2.5 text-xs font-black disabled:opacity-40" style={{ background: 'var(--surface-sunk)', color: 'var(--text)' }} data-testid="blend-mix-batch">
-        Mix a new batch
-      </button>
-    </div>
+        {onRestock && (
+          <button onClick={() => { onClose(); onRestock() }} className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-[13px] font-black" style={GHOST} data-testid="stock-to-restock">
+            Restock list and spend <ChevronRight size={14} />
+          </button>
+        )}
+      </div>
+    </Modal>
   )
 }
 
-function StockRow({ row: r, onOpen }) {
-  const orderSoon = r.orderByDays != null && r.orderByDays <= ORDER_DOT_DAYS
-  const orderColor = r.out ? 'var(--danger)' : orderSoon ? 'var(--warn)' : 'var(--text)'
-  // the key number large: doses left in the open vial
-  const big = r.open && r.dosesLeft != null ? r.dosesLeft : null
-  return (
-    <button onClick={onOpen} data-testid="stock-group" data-peptide={r.peptideId}
-      className="card block w-full p-4 text-left">
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-[17px] font-semibold">{r.name}</p>
-        <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-3)' }} />
-      </div>
-      <div className="mt-1 flex items-baseline gap-2" data-testid="stock-open-line" style={{ color: r.out ? 'var(--danger)' : 'var(--text)' }}>
-        {big != null
-          ? <><span className="text-[26px] font-extrabold tabular-nums leading-none">{big}</span><span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>{big === 1 ? 'dose' : 'doses'} left</span></>
-          : <span className="text-[15px] font-semibold">{dosesLeftWords(r)}</span>}
-        {!r.untracked && <span className="ml-auto text-sm font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>{r.sealed} sealed</span>}
-      </div>
-      {!r.untracked && r.setUp && (
-        <p className="mt-2 text-sm font-medium tabular-nums" data-testid="stock-order-line">
-          {r.out
-            ? <span className="font-semibold" style={{ color: orderColor }}>Order now</span>
-            : r.runOutDate
-              ? <><span className="font-semibold" style={{ color: orderColor }}>Order by {shortDate(r.orderBy)}</span><span style={{ color: 'var(--text-2)' }}> · runs out {shortDate(r.runOutDate)}</span></>
-              : <span style={{ color: 'var(--text-2)' }}>No run-out date yet</span>}
-        </p>
-      )}
-      {!r.untracked && !r.setUp && (
-        <p className="mt-2 text-sm font-medium" style={{ color: 'var(--text-3)' }}>No dose set, so no run-out date</p>
-      )}
-      {r.expiry?.showUseBy && (
-        <p className="mt-1 text-sm font-medium tabular-nums"
-          style={{ color: r.expiry.expired ? 'var(--danger)' : 'var(--warn)' }} data-testid="stock-use-by">
-          {r.expiry.expired ? `Past its fridge life, ${r.expiry.useBy.toLowerCase()}` : r.expiry.useBy}
-        </p>
-      )}
-      {r.needsMixing && (
-        <p className="mt-1 text-sm font-medium" style={{ color: 'var(--text-2)' }}>Not mixed yet</p>
-      )}
-    </button>
-  )
+/** What one dose costs from a batch's price (USD), from the dose in mg. */
+function costPerDose(batch, peptide, row) {
+  const doseMg = row.open && row.dosesLeft ? row.openRemainingMg / row.dosesLeft : null
+  if (!doseMg || !batch.vialMg) return null
+  return (batch.usdPerVial / batch.vialMg) * doseMg
 }
 
 // -------------------------------------------------------------- one compound
@@ -901,27 +897,33 @@ export function OrderArrivedSheet({ open, onClose, presetId = null }) {
  * confirm it and plus and minus to correct it. "All correct" confirms the lot.
  * Only a difference is written, with the reason "count check".
  */
-export function CountCheck({ open, onClose }) {
+export function CountCheck({ open, onClose, offIds = null }) {
   const vials = useStore((s) => s.vials)
   const peptides = useStore((s) => s.peptides)
   const applyCountCheck = useStore((s) => s.applyCountCheck)
   const skipCountCheck = useStore((s) => s.skipCountCheck)
-  const groups = useMemo(() => countRows(vials, peptides), [vials, peptides])
+  const [all, setAll] = useState(false)
+  const everything = useMemo(() => countRows(vials, peptides), [vials, peptides])
+  // only what may be off, unless asked for the lot
+  const groups = useMemo(() => (all || !offIds ? everything : everything.filter((g) => offIds.has(g.peptideId))), [all, offIds, everything])
   const [counts, setCounts] = useState({})
   const [ticked, setTicked] = useState({})
 
   const value = (b) => (b.id in counts ? counts[b.id] : b.expected)
   const changed = groups.some((g) => g.batches.some((b) => value(b) !== b.expected))
-  const close = () => { setCounts({}); setTicked({}); onClose() }
+  const close = () => { setCounts({}); setTicked({}); setAll(false); onClose() }
   const save = () => { applyCountCheck(counts); close() }
   const skip = () => { skipCountCheck(); close() }
 
   return (
-    <Modal open={open} onClose={close} title="Weekly count">
+    <Modal open={open} onClose={close} title="Count the shelf">
       <div className="space-y-4 pb-2" data-testid="count-check">
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
-          Check the sealed vials against the shelf. Tick what is right, or change the number.
+        <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
+          {all || !offIds ? 'Every sealed vial.' : 'Only what may be off: no count or change in 30 days, or logs that used more than the vial held.'} Tick what is right, or change the number.
         </p>
+        {offIds && everything.length > groups.length && (
+          <button onClick={() => setAll(true)} className="text-[13px] font-semibold" style={{ color: 'var(--text-2)' }} data-testid="count-show-all">Show all {everything.length}</button>
+        )}
         {groups.length === 0 && <p className="text-sm" style={{ color: 'var(--text-2)' }}>Nothing sealed to count.</p>}
         {groups.map((g) => (
           <section key={g.peptideId} className="space-y-2">

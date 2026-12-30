@@ -37,6 +37,7 @@ import { useLogSheet, useNav } from '../lib/nav'
 import AsNeededSheet from './sleep/AsNeededSheet'
 import { restingList } from '../lib/logAnything'
 import { REFERENCE_COMPOUNDS } from '../lib/reference'
+import { stockStatus, sortByUrgency } from '../lib/stockView'
 import { haptic } from '../lib/feedback'
 import { greetingFor } from '../lib/interact'
 import { autoSlot, slotAfterSwipe, countdownWords, nextDose, dueLine, supplementsLine, slotDoneAt, protocolStreak, headerDate } from '../lib/today'
@@ -210,16 +211,12 @@ export default function Home({ goTo }) {
   const stockRows = useStockRows()
   const alerts = useMemo(() => stockAlertsFor(stockRows), [stockRows])
   // the alerts line: order-now and expired, one line, only when there is one
-  const alertBits = useMemo(() => {
-    const out = []
-    for (const r of stockRows) {
-      if (!r.setUp || r.untracked) continue
-      if (r.expiry?.expired) out.push({ id: r.peptideId, text: `${r.name} vial expired`, tone: 'var(--danger)' })
-      else if (r.out) out.push({ id: r.peptideId, text: `${r.name}: order now`, tone: 'var(--warn)' })
-      else if (r.orderBy && r.orderBy <= t) out.push({ id: r.peptideId, text: `${r.name}: order now`, tone: 'var(--warn)' })
-    }
-    return out
-  }, [stockRows, t])
+  const alertBits = useMemo(() => sortByUrgency(stockRows).flatMap((r) => {
+    const st = stockStatus(r)
+    if (st === 'expired') return [{ id: r.peptideId, text: `${displayName(r.peptide || r)} vial expired`, tone: 'var(--danger)' }]
+    if (st === 'overdue' || st === 'now') return [{ id: r.peptideId, text: `${displayName(r.peptide || r)}: order now`, tone: 'var(--danger)' }]
+    return []
+  }), [stockRows])
   const openStockAt = (pid) => { useNav.setState({ stockFocus: pid }); goTo('supplies') }
 
   const stepUps = useMemo(() => scheduledToday

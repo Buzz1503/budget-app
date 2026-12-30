@@ -130,14 +130,14 @@ await step('Stock lists a row per compound, with doses left, sealed, run-out and
   await noOverflow('Stock')
 })
 
-await step('a log that leaves too little for the next dose asks once: "This vial should be about empty. Start a new one?"', async () => {
+await step('a log that leaves too little for the next dose asks once: Vial\'s done. Opened a new one?', async () => {
   await seed(ss31Open())
   await reload()
   await logSs31()
   const p = page.locator('[data-testid="vial-prompt"]')
   await p.waitFor({ timeout: 4000 })
   const t = await p.textContent()
-  if (!t.includes('This vial should be about empty. Start a new one?')) throw new Error(`wrong words: ${t}`)
+  if (!t.includes("Vial's done. Opened a new one?")) throw new Error(`wrong words: ${t}`)
   await noOverflow('the question')
 })
 
@@ -212,7 +212,7 @@ await step('a mixed vial at the end of its fridge life is asked about once, and 
   const p = page.locator('[data-testid="vial-prompt"][data-kind="expired"]')
   await p.waitFor({ timeout: 4000 })
   const t = await p.textContent()
-  if (!t.includes('Has this vial been thrown out? Start a new one?')) throw new Error(`wrong words: ${t}`)
+  if (!t.includes('Past its fridge life. Opened a new one?')) throw new Error(`wrong words: ${t}`)
   await page.click('[data-testid="vial-yes"]')
   await page.locator('[data-testid="vial-waste"]').waitFor({ timeout: 4000 })
   const s = await state()

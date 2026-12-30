@@ -13,6 +13,7 @@
 // Ones for a day still ahead have the pepito.sched. prefix, so they are replaced
 // with the rest of the rolling schedule and the Watch plans the same ids from the
 // snapshot. Immediate ones (pepito.stock.) are added once and left alone.
+import { isFirstSunday } from '../lib/stockView'
 import { addDaysStr } from '../lib/schedule'
 import { stockRows, orderNotices, expiryOf, sealedCountOf, hasOpenVial } from '../lib/vials'
 import { displayName } from '../lib/naming'
@@ -33,7 +34,7 @@ const at = (date, hhmm) => {
 export const IMMEDIATE_PREFIX = 'pepito.stock.'
 export const ORDER_TIME = '09:00'
 export const EXPIRY_TIME = '09:00'
-export const VIAL_CHANGE_TEXT = 'This vial should be about empty. Start a new one?'
+export const VIAL_CHANGE_TEXT = "Vial's done. Opened a new one?"
 export const VIAL_EXPIRED_TEXT = 'Has this vial been thrown out? Start a new one?'
 
 const shortDate = (d) => format(parseISO(d), 'd MMM')
@@ -99,13 +100,13 @@ export function stockNotices(state, { now = new Date() } = {}) {
     }
   }
 
-  // the weekly count: Sunday evening, when there is something on the shelf to count
+  // the monthly count: the first Sunday evening of the month, when there is something on the shelf to count
   if (ns.countCheck !== false && (state.peptides || []).some((p) => sealedCountOf(state.vials || [], p.id) > 0)) {
-    for (const d of sundays(today)) {
+    for (const d of sundays(today).filter(isFirstSunday)) {
       const fire = at(d, ns.countTime || '18:00')
       if (fire.getTime() <= now.getTime() || state.nativeState?.countCheckOn === d) continue
       out.push({
-        ...base, id: `${ID_PREFIX}count.${d}`, title: 'Weekly count', body: 'A quick count of the sealed vials on the shelf.',
+        ...base, id: `${ID_PREFIX}count.${d}`, title: 'Monthly count', body: 'A quick look at the sealed vials that may be off.',
         fireAt: fire.toISOString(), category: 'COUNT', immediate: false, payload: { kind: 'count', route: 'count' },
       })
     }
