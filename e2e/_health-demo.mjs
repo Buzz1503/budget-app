@@ -103,34 +103,66 @@ await step('Sleep: hero, hypnogram, breakdown, stages, vitals, timing, plan, fac
   await seen('[data-testid="last-night"]')
   const score = Number(await page.textContent('[data-testid="sleep-score"]'))
   if (!(score >= 0 && score <= 100)) throw new Error(`score ${score}`)
-  // hypnogram: four rows, a tap names the stretch
+  // stages: one row each with its total; a tap does nothing, full screen has its own button
   await seen('[data-testid="hypnogram"]')
-  await page.locator('[data-testid="hypno-seg-deep"]').first().click()
-  const detail = await page.textContent('[data-testid="hypno-detail"]')
-  if (!/^Deep · \d\d:\d\d to \d\d:\d\d · /.test(detail)) throw new Error(`hypno detail: ${detail}`)
-  // press and drag: one line through every lane, the panel says what each lane says at that minute
-  const box = await page.locator('[data-testid="night-card"] [data-testid="hypnogram"]').boundingBox()
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5)
+  const deepLabel = await page.textContent('[data-testid="night-card"] [data-testid="stage-label-deep"]')
+  if (!/^Deep\s*\d/.test(deepLabel)) throw new Error(`deep label: ${deepLabel}`)
+  const plot = '[data-testid="night-card"] [data-testid="hypnogram"]'
+  await page.locator(plot).scrollIntoViewIfNeeded()
+  const box = await page.locator(plot).boundingBox()
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.3)
+  await page.waitForTimeout(300)
+  if (await page.locator('[data-testid="night-fullscreen"]').count()) throw new Error('a tap opened full screen')
+  // a vertical move belongs to the page: no crosshair
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 })
+  await page.mouse.move(box.x + box.width * 0.5 + 2, box.y + box.height * 0.3 + 40, { steps: 6 })
+  if (await page.locator('[data-testid="night-crosshair"]').count()) throw new Error('a vertical move drew the crosshair')
   await page.mouse.up()
+  // a sideways drag: the crosshair and the panel of big numbers, gone on release
+  await page.locator(plot).scrollIntoViewIfNeeded()
+  const b2 = await page.locator(plot).boundingBox()
+  await page.mouse.move(b2.x + b2.width * 0.4, b2.y + b2.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(b2.x + b2.width * 0.55, b2.y + b2.height * 0.3, { steps: 8 })
   await page.locator('[data-testid="night-crosshair"]').waitFor({ state: 'attached', timeout: 5000 })
-  if (!/^\d\d:\d\d · /.test(await page.textContent('[data-testid="cross-time"]'))) throw new Error('crosshair panel has no time')
+  if (!/^\d\d:\d\d$/.test((await page.textContent('[data-testid="cross-time"]')).trim())) throw new Error('crosshair panel has no time')
+  await seen('[data-testid="cross-stage"]')
+  await page.mouse.up()
+  await page.locator('[data-testid="night-crosshair"]').waitFor({ state: 'detached', timeout: 5000 })
   await seen('[data-testid="night-summary"]')
+  // pinch on the card: two pointers spreading zoom the time axis, the overview strip shows where
+  await page.evaluate(async () => {
+    const el = document.querySelector('[data-testid="night-card"] [data-testid="hypnogram"]')
+    const r = el.getBoundingClientRect()
+    const y = r.top + r.height * 0.3
+    const cx = r.left + r.width * 0.6
+    const fire = (type, id, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }))
+    fire('pointerdown', 11, cx - 10); fire('pointerdown', 12, cx + 10)
+    for (let i = 1; i <= 8; i++) { fire('pointermove', 11, cx - 10 - i * 8); fire('pointermove', 12, cx + 10 + i * 8); await new Promise((ok) => setTimeout(ok, 20)) }
+    fire('pointerup', 12, cx + 74); fire('pointerup', 11, cx - 74)
+  })
+  await seen('[data-testid="night-overview"]')
+  const zoomedFrom = Number(await page.getAttribute(plot, 'data-from'))
+  const zoomedTo = Number(await page.getAttribute(plot, 'data-to'))
+  if (!(zoomedTo - zoomedFrom >= 30 * 60000)) throw new Error('zoomed under 30 minutes')
+  // double tap: the whole night again
+  await page.locator(plot).scrollIntoViewIfNeeded()
+  const b3 = await page.locator(plot).boundingBox()
+  await page.mouse.dblclick(b3.x + b3.width * 0.6, b3.y + b3.height * 0.3)
+  await page.locator('[data-testid="night-overview"]').waitFor({ state: 'detached', timeout: 5000 })
   if (await page.locator('[data-testid="happened-row"]').count()) {
     await page.locator('[data-testid="happened-row"]').first().click()
     await page.locator('[data-testid="night-crosshair"]').waitFor({ state: 'attached', timeout: 5000 })
   }
-  // lane info, then full screen with zoom down to 30 minutes
+  // lane info, then full screen from the expand icon: the same chart, no zoom buttons
   await page.locator('[data-testid="night-card"] [data-testid="lane-info-stages"]').dispatchEvent('pointerup')
   await seen('[data-testid="lane-info"]')
   await closeSheet()
   await page.click('[data-testid="night-expand"]')
   await seen('[data-testid="night-fullscreen"]')
-  for (let i = 0; i < 6; i++) await page.click('[data-testid="night-zoom-in"]')
-  const win = await page.textContent('[data-testid="night-window"]')
-  const [a, b] = win.split(' to ').map((x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)))
-  if (((b - a + 1440) % 1440) !== 30) throw new Error(`zoomed window is ${win}, expected 30 minutes`)
+  await seen('[data-testid="night-fullscreen"] [data-testid="hypnogram"]')
+  if (await page.locator('[data-testid="night-zoom-in"]').count()) throw new Error('zoom buttons are back')
   await page.click('[data-testid="night-full-close"]')
   for (const k of ['duration', 'consistency', 'restorative', 'efficiency']) await seen(`[data-testid="part-${k}"]`)
   await seen('[data-testid="stage-deep"] [data-testid="stage-typical"]')
@@ -139,7 +171,7 @@ await step('Sleep: hero, hypnogram, breakdown, stages, vitals, timing, plan, fac
   await seen('[data-testid="stages-info-sheet"]')
   await closeSheet()
   const hr = await page.textContent('[data-testid="vital-hrMin"] [data-testid="vital-words"]')
-  if (!/than usual|About the same|Needs/.test(hr)) throw new Error(`vital words: ${hr}`)
+  if (!/Usual|Needs|Not recorded/.test(hr)) throw new Error(`vital words: ${hr}`)
   await seen('[data-testid="chronogram"]')
   await seen('[data-testid="chrono-target"]')
   await page.click('[data-testid="timing-30"]')
@@ -245,7 +277,7 @@ await step('Effects: one row per tracked compound, each opening its own page', a
   const text = await page.locator('[data-testid="compound-effects"]').innerText()
   if (/caused|improved|worked/i.test(text)) throw new Error('causal wording in Effects')
   // the demo protocol starts every compound on the same day: the overlap is named
-  if (!/Changes in this section are shared with/.test(text)) throw new Error('no overlap warning for compounds started together')
+  if (!/so this mixes/.test(text)) throw new Error('no overlap warning for compounds started together')
   await noOverflow('Effects compound page')
   await page.click('[data-testid="effects-back"]')
   await seen('[data-testid="effects-view"]')
@@ -310,13 +342,13 @@ await step('Starting point: v22 imports the Evolt history and every "since" coun
   await page.click('[data-testid="body-seg-composition"]')
   await page.click('[data-testid="body-section-stats"]')
   const delta = await page.locator('[data-testid="hero-since"]').innerText()
-  if (!/^Down \d+\.\d kg since 1 Jan 2025 \(105\.6 to \d+\.\d kg\)$/.test(delta)) throw new Error(`weight change reads "${delta}"`)
+  if (!/^Down \d+\.\d kg since 1 Jan 2025$/.test(delta)) throw new Error(`weight change reads "${delta}"`)
   // body fat compares Evolt with Evolt
-  const bfTile = await page.locator('[data-testid="key-tile-bodyFat"]').innerText()
+  const bfTile = await page.locator('[data-testid="key-tile-bodyFat"]').innerText() + ' ' + await page.locator('[data-testid="key-tile-bodyFat-delta"]').getAttribute('aria-label')
   if (!/12 Oct, Evolt 360/.test(bfTile) || !/−6\.7 pts since 1 Jan 2025/.test(bfTile)) throw new Error(`body fat tile reads "${bfTile}", expected Evolt against Evolt`)
   const lines = await page.locator('[data-testid="start-lines"]').innerText()
-  if (!/Body fat mass down from 40\.4 to/.test(lines) || !/Body fat [\d.]+%, was 38\.3%/.test(lines) || !/Lean mass .* from 65\.2 to/.test(lines)) throw new Error(`since start lines read "${lines}"`)
-  if (!/^Start is an estimate based on 105\.6 kg\./.test(await page.locator('[data-testid="start-note"]').innerText())) throw new Error('no estimate note')
+  if (!/Body fat mass\s+40\.4/.test(lines) || !/Body fat\s+38\.3/.test(lines) || !/Lean mass\s+65\.2/.test(lines)) throw new Error(`since start lines read "${lines}"`)
+  if (!/^Estimated start\./.test(await page.locator('[data-testid="start-note"]').innerText())) throw new Error('no estimate note')
   if (/13 Jan 2025/.test(await page.locator('[data-testid="scan-box"]').innerText() + await page.locator('[data-testid="start-box"]').innerText())) throw new Error('the 13 Jan 2025 Evolt to Evolt line is still in the boxes')
   if (await page.locator('[data-testid="lost-card"], [data-testid="composition-hero"]').count()) throw new Error('the old weight card or the Evolt to Evolt card is still there')
   // box 1: the latest Evolt scan against the one before
@@ -514,14 +546,14 @@ await step('Sauna history, session detail with heart rate, effects and the info 
   if (!hr) throw new Error('no session showed Watch heart rate')
   // the length and temperature charts are gone; every early section is one locked line
   if (await page.locator('[data-testid="trend-chart-saunaLength"], [data-testid="trend-chart-saunaTemp"]').count()) throw new Error('session length or temperature chart is back')
-  await seen('[data-testid="sauna-adaptation-locked"]')
-  if (!/^Too early: needs 6 sessions (at \d+ to \d+ C|with Watch heart rate) \(you have \d\)$/.test((await page.textContent('[data-testid="sauna-adaptation-locked"]')).trim())) throw new Error('adaptation lock line')
+  // the heat adaptation chart is gone: minute 10 is a row in the session detail
+  if (await page.locator('[data-testid="sauna-adaptation"]').count()) throw new Error('the heat adaptation chart is back')
   await seen('[data-testid="sauna-patterns-locked"]')
   if (!/^Needs 7 sauna days to compare\. You have \d\.$/.test((await page.textContent('[data-testid="sauna-patterns-locked"]')).trim())) throw new Error('patterns lock line')
   // since you started and inside sauna days lead the patterns; each locked line says what it needs and has
   await seen('[data-testid="sauna-before-since"]')
   await seen('[data-testid="sauna-within"]')
-  if (!/^Needs 5 evening sessions/.test((await page.textContent('[data-testid="sauna-within-evening-locked"]')).trim())) throw new Error('within lock line')
+  if (!/unlocks? with more sessions · \d of 5$/.test((await page.textContent('[data-testid="sauna-within-progress"]')).trim())) throw new Error('within progress row')
   if (!/^\d+ sessions? this week · target \d+$/.test(await page.textContent('[data-testid="sauna-week-header"]'))) throw new Error('week header')
   if (await page.locator('[data-testid="sauna-pattern-row"]').count()) throw new Error('pattern rows before they unlock')
   await seen('[data-testid="sauna-longer-locked"]')

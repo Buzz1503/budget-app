@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, Scale, Flag } from 'lucide-react'
 import useStore, { todayStr } from '../../store/useStore'
 import NumberField from '../ui/NumberField'
 import { CountIn, Stagger, StaggerItem } from '../ui/Motion'
@@ -12,17 +12,22 @@ import { dailySeries, familySeries, seriesByFamily, pickFamily, scaleWeeklyRate,
 import { compareSinceStart } from '../../body/startPoint'
 import { dexaScans, resolveSource } from '../../body/sources'
 import { SCAN_METRICS } from '../../body/scanFields'
+import { WITHINGS_METRICS } from '../../body/import/withings'
+import Modal from '../ui/Modal'
 import {
   evoltScans, ffmi, heightFor, projectGoal, latestScanMeta, seriesForMetric, lastScanStory, sinceStartStory, scanToScan,
 } from '../../body/composition'
 import SegmentMap from './SegmentMap'
 import ScanCompare from './ScanCompare'
 import MetricSheet from './MetricSheet'
+import { AnswerLine, DeltaChip, InfoButton, StatRow } from '../ui/Glance'
+import { deltaText } from '../../lib/glance'
 
 const GOOD = 'var(--accent)'
 const BAD = 'var(--amber)'
 const shortD = (d) => format(parseISO(d), 'd MMM')
 const toneFor = (delta, better) => (delta == null || Math.abs(delta) < 0.05 || !better ? 'var(--text-2)' : (better === 'down' ? delta < 0 : delta > 0) ? GOOD : BAD)
+const toneWord = (delta, better) => (delta == null || Math.abs(delta) < 0.05 || !better ? 'same' : (better === 'down' ? delta < 0 : delta > 0) ? 'better' : 'worse')
 const signed = (v, dp) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(dp)}`
 
 function SectionTitle({ children, sub }) {
@@ -86,11 +91,24 @@ function Hero({ onLog, onOpenStart }) {
 
 const TONE = { good: GOOD, bad: BAD, flat: 'var(--text-2)' }
 
+const CHIP_TONE = { good: 'better', bad: 'worse', flat: 'same' }
+
+/** Each change as a stat row: label, before → now, a chip coloured by whether it moved the better way. */
 function StoryLines({ lines, testid }) {
   return (
-    <div className="mt-3 space-y-1" data-testid={testid}>
+    <div className="rows mt-2" data-testid={testid}>
       {lines.map((l) => (
-        <p key={l.key} className="text-sm font-semibold tabular-nums" style={{ color: TONE[l.tone] }} data-testid={`${testid}-${l.key}`} data-tone={l.tone}>{l.text}</p>
+        <div key={l.key} className="flex items-center gap-3 py-2.5" data-testid={`${testid}-${l.key}`} data-tone={l.tone} aria-label={l.text}>
+          <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{l.label || l.text}</span>
+          {l.from != null && (
+            <span className="shrink-0 whitespace-nowrap text-[17px] font-semibold tabular-nums">
+              <span style={{ color: 'var(--text-2)' }}>{l.from.toFixed(1)}</span>
+              <span className="mx-1" style={{ color: 'var(--text-3)' }}>→</span>{l.to.toFixed(1)}
+              <span className="ml-0.5 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>{l.unit}</span>
+            </span>
+          )}
+          {l.delta != null && <DeltaChip text={deltaText(l.delta, l.unit === '%' ? 'pts' : l.unit, 1)} tone={CHIP_TONE[l.tone]} />}
+        </div>
       ))}
     </div>
   )
@@ -110,8 +128,9 @@ function ScanBox({ onLog, onShowScale }) {
   const newer = scale && scale.date > story.latest.date ? scale : null
   return (
     <section className="card p-5" data-testid="scan-box">
-      <div className="flex items-start gap-3">
-        <p className="t-caption min-w-0 flex-1" style={{ color: 'var(--text-3)' }}>Current weight and what changed since your last scan</p>
+      <div className="flex items-center gap-2">
+        <Scale size={18} style={{ color: 'var(--text-2)' }} aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-[17px] font-semibold">Since your last scan</p>
         <button onClick={onLog} aria-label="Log a tape measurement" className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="composition-log">
           <Plus size={13} /> Tape
         </button>
@@ -122,7 +141,7 @@ function ScanBox({ onLog, onShowScale }) {
       <p className="mt-2 text-xs font-medium tabular-nums" style={{ color: 'var(--text-3)' }} data-testid="hero-source">{format(parseISO(story.latest.date), 'd MMM yyyy')}, {story.latest.device}</p>
       {story.change ? (
         <>
-          <p className="mt-3 text-base font-black tabular-nums" style={{ color: TONE[story.change.tone] }} data-testid="scan-change">{story.change.text}</p>
+          <p className="mt-3 text-[17px] font-semibold tabular-nums" style={{ color: TONE[story.change.tone] }} data-testid="scan-change">{story.change.text}</p>
           <StoryLines lines={story.lines} testid="scan-lines" />
         </>
       ) : (
@@ -156,13 +175,21 @@ function StartBox({ onOpenStart }) {
   }
   return (
     <section className="card p-5" data-testid="start-box">
-      <p className="t-caption" style={{ color: 'var(--text-3)' }}>Since you started</p>
-      <button onClick={onOpenStart} className="mt-1 block text-left text-xl font-black leading-snug tabular-nums" style={{ color: TONE[story.lead.tone] }} data-testid="hero-since">
-        {story.lead.text}
+      <div className="flex items-center gap-2">
+        <Flag size={18} style={{ color: 'var(--text-2)' }} aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-[17px] font-semibold">Since you started</p>
+        <InfoButton title="Starting point">
+          <p>The starting point is {format(parseISO(story.startDate), 'd MMM yyyy')}. Each change is the latest Evolt scan against it.</p>
+          {story.estimated && <p>The start is an estimate based on {story.startWeight.toFixed(1)} kg.</p>}
+          <p>Green means it moved the better way (fat down, muscle and lean up), amber the other way.</p>
+        </InfoButton>
+      </div>
+      <button onClick={onOpenStart} className="mt-2 block text-left text-[17px] font-semibold leading-snug tabular-nums" style={{ color: TONE[story.lead.tone] }} data-testid="hero-since">
+        {story.lead.text.replace(/\s*\(.*\)$/, '')}
       </button>
       <StoryLines lines={story.lines} testid="start-lines" />
-      <p className="mt-3 text-[11px] font-medium tabular-nums" style={{ color: 'var(--text-3)' }} data-testid="start-note">
-        {story.estimated ? `Start is an estimate based on ${story.startWeight.toFixed(1)} kg. ` : ''}
+      <p className="mt-2 text-[13px] font-medium tabular-nums" style={{ color: 'var(--text-3)' }} data-testid="start-note">
+        {story.estimated ? 'Estimated start. ' : ''}
         <button onClick={onOpenStart} className="underline decoration-dotted underline-offset-2" data-testid="edit-start">Change the starting point</button>
       </p>
     </section>
@@ -210,20 +237,20 @@ function KeyTile({ def, onOpen }) {
   const label = def.key === 'waist' && field === 'abdominalCircumference' ? 'Waist (abdominal)' : def.label
   return (
     <StaggerItem as="button" onClick={() => onOpen({ key: field, label, unit: def.unit, dp: def.dp })} className="card flex min-w-0 flex-col p-4 text-left" data-testid={`key-tile-${def.key}`}>
-      <span className="t-caption truncate" style={{ color: 'var(--text-3)' }}>{label}</span>
+      <span className="truncate text-[15px] font-medium" style={{ color: 'var(--text-2)' }}>{label}</span>
       <span className="mt-1 flex items-end justify-between gap-2">
-        <span className="text-2xl font-black tabular-nums leading-none">
+        <span className="text-[26px] font-extrabold tabular-nums leading-none">
           {latest ? <CountIn value={latest.value} decimals={def.dp} /> : '–'}
           {def.unit && <span className="ml-0.5 text-xs font-bold" style={{ color: 'var(--text-3)' }}>{def.unit}</span>}
         </span>
         <Sparkline values={series.slice(-12).map((p) => p.value)} width={52} height={18} />
       </span>
-      {latest && <span className="mt-2 truncate text-[11px] font-medium tabular-nums" style={{ color: 'var(--text-3)' }}>{shortD(latest.date)}, {latest.sourceLabel}</span>}
       {delta != null && (
-        <span className="text-xs font-bold leading-snug tabular-nums" style={{ color: toneFor(delta, def.better) }} data-testid={`key-tile-${def.key}-delta`}>
-          {signed(delta, def.dp)}{def.unit === '%' ? ' pts' : def.unit ? ` ${def.unit}` : ''} {sinceWords(start)}
+        <span className="mt-2 flex min-w-0 items-center gap-1.5" data-testid={`key-tile-${def.key}-delta`} aria-label={`${signed(delta, def.dp)}${def.unit === '%' ? ' pts' : def.unit ? ` ${def.unit}` : ''} ${sinceWords(start)}`}>
+          <DeltaChip text={deltaText(delta, def.unit === '%' ? 'pts' : def.unit, def.dp)} tone={toneWord(delta, def.better)} />
         </span>
       )}
+      {latest && <span className="mt-1 truncate text-[13px] font-medium tabular-nums" style={{ color: 'var(--text-3)' }}>{shortD(latest.date)}, {latest.sourceLabel}</span>}
     </StaggerItem>
   )
 }
@@ -241,7 +268,7 @@ function MetricRow({ m, onOpen }) {
     <button onClick={() => onOpen(m)} className="flex w-full items-center gap-2 py-2.5 text-left" data-testid={`metric-row-${m.key}`}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{m.label}{m.unit ? <span style={{ color: 'var(--text-3)' }}> ({m.unit})</span> : null}</span>
-        {delta != null && <span className="block text-[11px] font-medium tabular-nums" style={{ color: toneFor(delta, m.better) }}>{signed(delta, m.dp)} {sinceWords(start)}</span>}
+        {delta != null && <span className="mt-0.5 block" aria-label={`${signed(delta, m.dp)} ${sinceWords(start)}`}><DeltaChip text={deltaText(delta, m.unit === '%' ? 'pts' : m.unit, m.dp)} tone={toneWord(delta, m.better)} /></span>}
       </span>
       {meta.status && STATUS_WORDS.has(meta.status) && (
         <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: 'var(--surface-sunk)', color: 'var(--text-2)' }} data-testid="metric-status">{meta.status}</span>
@@ -269,8 +296,8 @@ function FfmiRow({ onOpen }) {
     <button onClick={() => onOpen(def)} className="flex w-full items-center gap-2 py-2.5 text-left" data-testid="metric-row-ffmi">
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">FFMI</span>
-        <span className="block text-[11px] font-medium" style={{ color: 'var(--text-3)' }}>Lean mass for your height (lean kg ÷ height m²)</span>
-        {delta != null && <span className="block text-[11px] font-medium tabular-nums" style={{ color: toneFor(delta, 'up') }}>{signed(delta, 1)} {sinceWords(start)}</span>}
+        <span className="block truncate text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>Lean mass for your height</span>
+        {delta != null && <span className="mt-0.5 block" aria-label={`${signed(delta, 1)} ${sinceWords(start)}`}><DeltaChip text={deltaText(delta, '', 1)} tone={toneWord(delta, 'up')} /></span>}
       </span>
       <Sparkline values={series.slice(-12).map((p) => p.value)} width={44} height={16} />
       <span className="w-[58px] shrink-0 text-right text-sm font-black tabular-nums">{latest.value.toFixed(1)}</span>
@@ -285,7 +312,7 @@ function AllMetrics({ onOpen }) {
   return (
     <section className="card px-4" data-testid="all-metrics">
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 py-4 text-left" data-testid="all-metrics-toggle">
-        <span className="min-w-0 flex-1 text-base font-black">All metrics</span>
+        <span className="min-w-0 flex-1 text-[17px] font-semibold">All metrics</span>
         <span className="text-xs font-bold" style={{ color: 'var(--text-3)' }}>{open ? 'Hide' : 'Show'}</span>
         {open ? <ChevronDown size={16} style={{ color: 'var(--text-3)' }} /> : <ChevronRight size={16} style={{ color: 'var(--text-3)' }} />}
       </button>
@@ -303,7 +330,102 @@ function AllMetrics({ onOpen }) {
             <p className="t-caption mb-1" style={{ color: 'var(--text-3)' }}>Index</p>
             <FfmiRow onOpen={onOpen} />
           </div>
-          <p className="mt-2 text-[11px] font-medium" style={{ color: 'var(--text-3)' }}>Status chips are Evolt's own, as printed on your latest scan.</p>
+          <WithingsGroup onOpen={onOpen} />
+          <p className="mt-2 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>Status words are Evolt's own, from your latest scan. Chips: change since your start.</p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Withings-only values from an account export, never mixed with a scan's, and the Withings reports. */
+function WithingsGroup({ onOpen }) {
+  const measurements = useStore((s) => s.measurements)
+  const reports = useStore((s) => s.withingsReports || [])
+  const has = useMemo(() => WITHINGS_METRICS.some((m) => measurements.some((x) => typeof x[m.key] === 'number')), [measurements])
+  if (!has && !reports.length) return null
+  return (
+    <div className="mt-2" data-testid="metric-group-Withings">
+      <p className="t-caption mb-1" style={{ color: 'var(--text-3)' }}>Withings</p>
+      <div className="rows">
+        {WITHINGS_METRICS.map((m) => <MetricRow key={m.key} m={m} onOpen={onOpen} />)}
+      </div>
+      {reports.length > 0 && <WithingsReports reports={reports} />}
+    </div>
+  )
+}
+
+const periodWords = (r) => `${format(parseISO(r.from), 'd MMM')} to ${format(parseISO(r.to), 'd MMM yyyy')}`
+const hm = (min) => (min == null ? null : `${Math.floor(min / 60)} h ${min % 60} m`)
+
+/** Withings Medical Report summaries: one row per period. Never charted, never the headline weight. */
+function WithingsReports({ reports }) {
+  const [open, setOpen] = useState(null)
+  const list = [...reports].sort((a, b) => b.to.localeCompare(a.to))
+  const r = open
+  const rows = r ? [
+    ['Weight', r.weight, 'kg', r.weightTrend != null ? `${r.weightTrend > 0 ? '+' : ''}${r.weightTrend} kg${r.weighIns ? `, ${r.weighIns} weigh-ins` : ''}` : null],
+    ['Body fat', r.bodyFat, '%'], ['Muscle mass', r.muscleMass, 'kg'], ['Bone mass', r.boneMass, 'kg'], ['Water mass', r.waterMass, 'kg'],
+    ['Lean mass', r.leanMass, 'kg'], ['Visceral fat', r.visceralFat, ''], ['BMI', r.bmi, ''], ['BMR', r.bmr, 'kcal'], ['Metabolic age', r.metabolicAge, ''],
+    ['Heart rate awake, average', r.hrAwake, 'bpm'], ['Heart rate asleep, average', r.hrAsleep, 'bpm'],
+    ['Sleep on weekdays', hm(r.sleepWeekdayMin), ''], ['Sleep on weekends', hm(r.sleepWeekendMin), ''], ['Sleep efficiency', r.sleepEfficiency, '%'],
+    ['Snoring', r.snoringMin != null ? `${r.snoringMin} min` : null, '', r.snoringNights ? `over ${r.snoringNights} nights` : null],
+  ].filter(([, v]) => v != null) : []
+  return (
+    <div className="mt-2" data-testid="withings-reports">
+      <p className="t-caption mb-1" style={{ color: 'var(--text-3)' }}>Withings reports</p>
+      <div className="rows">
+        {list.map((x) => (
+          <StatRow key={x.id} label={periodWords(x)} sub={[x.weight != null ? `${x.weight} kg` : null, x.bodyFat != null ? `${x.bodyFat}% fat` : null].filter(Boolean).join(' · ')} onClick={() => setOpen(x)} testid="withings-report-row" />
+        ))}
+      </div>
+      <Modal open={!!r} onClose={() => setOpen(null)} title="Withings report">
+        {r && (
+          <div className="pb-2" data-testid="withings-report">
+            <p className="text-[17px] font-semibold">{periodWords(r)}</p>
+            <p className="mt-1 text-sm font-medium" style={{ color: 'var(--text-2)' }}>Withings report, latest in period. The report does not say on which day each value was measured, so these are never charted.</p>
+            <div className="rows mt-2">
+              {rows.map(([label, v, unit, sub]) => <StatRow key={label} label={label} value={v} unit={unit} sub={sub} />)}
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+/** Every Evolt scan, newest first, with "+" to import more. */
+function AllScans({ onImport }) {
+  const measurements = useStore((s) => s.measurements)
+  const [open, setOpen] = useState(false)
+  const list = useMemo(() => evoltScans(measurements).filter((m) => !m.estimated).slice().reverse(), [measurements])
+  const last = list[0]
+  return (
+    <section className="card px-4" data-testid="all-scans">
+      <div className="flex items-center gap-2 py-3">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-left" data-testid="all-scans-toggle">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-semibold">All scans</span>
+            <span className="block truncate text-sm font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>
+              {list.length ? `${list.length} Evolt scan${list.length === 1 ? '' : 's'} · latest ${format(parseISO(last.date), 'd MMM yyyy')}` : 'None yet'}
+            </span>
+          </span>
+          {open ? <ChevronDown size={16} style={{ color: 'var(--text-3)' }} /> : <ChevronRight size={16} style={{ color: 'var(--text-3)' }} />}
+        </button>
+        {onImport && (
+          <button type="button" onClick={onImport} aria-label="Import scans" className="flex shrink-0 items-center justify-center rounded-full" style={{ width: 36, height: 36, background: 'var(--surface-sunk)' }} data-testid="all-scans-import">
+            <Plus size={18} />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="rows pb-2">
+          {list.map((m) => (
+            <div key={m.id} className="flex items-baseline gap-2 py-2.5 text-sm tabular-nums" data-testid="all-scans-row">
+              <span className="w-[104px] shrink-0 font-semibold">{format(parseISO(m.date), 'd MMM yyyy')}</span>
+              <span className="min-w-0 flex-1 truncate" style={{ color: 'var(--text-2)' }}>{m.weight} kg{m.bodyFat != null ? ` · ${m.bodyFat}%` : ''}{m.importNote ? ' · checked by hand' : ''}</span>
+            </div>
+          ))}
         </div>
       )}
     </section>
@@ -327,7 +449,8 @@ function GoalCard() {
   return (
     <section className="card p-5" data-testid="goal-card">
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-base font-black">Goal</h2>
+        <h2 className="min-w-0 flex-1 text-[17px] font-semibold">Goal</h2>
+        {(weight || bf) && <InfoButton title="Goal estimate"><p>An estimate from a straight line through the last 28 days. Not a prediction.</p></InfoButton>}
         <button onClick={() => setEdit((v) => !v)} className="text-xs font-bold" style={{ color: 'var(--text-2)' }} data-testid="goal-edit">{edit ? 'Done' : 'Set goals'}</button>
       </div>
       {edit && (
@@ -355,22 +478,29 @@ function GoalCard() {
           <p className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>{bf.words}</p>
         </div>
       )}
-      {(weight || bf) && <p className="mt-2 text-[11px] font-medium" style={{ color: 'var(--text-3)' }}>Estimate from a straight line through the last 28 days. Not a prediction.</p>}
     </section>
   )
 }
 
 // ------------------------------------------------------------------ charts
 
-const STEP_GW = 42 // one scan's group, px
-const STEP_H = 168
-const STEP_PAD = { t: 18, b: 30 }
+const STEP_GW = 78 // one scan's group, px
+const STEP_H = 236
+const STEP_PAD = { t: 26, b: 36 }
 
 /**
  * Scan to scan: for every Evolt scan, the change in fat mass and lean mass since
  * the scan before, as two thin bars from a zero line, the value on each bar and
  * the scan date under it. Newest on the right, the last 8 in view, scroll for more.
  */
+/** "Last scan: fat down 0.9 kg, lean up 0.3 kg." */
+export function stepAnswer(step) {
+  if (!step) return null
+  const part = (word, v) => (v == null ? null : Math.abs(v) < 0.05 ? `${word} the same` : `${word} ${v < 0 ? 'down' : 'up'} ${Math.abs(v).toFixed(1)} kg`)
+  const parts = [part('fat', step.fat), part('lean', step.lean)].filter(Boolean)
+  return parts.length ? `Last scan: ${parts.join(', ')}.` : null
+}
+
 function ScanSteps() {
   const measurements = useStore((s) => s.measurements)
   const steps = useMemo(() => scanToScan(measurements), [measurements])
@@ -382,39 +512,40 @@ function ScanSteps() {
   const half = (STEP_H - STEP_PAD.t - STEP_PAD.b) / 2 - 10
   const width = Math.max(8 * STEP_GW, steps.length * STEP_GW) + 8
   const bar = (v, x, fill, kind, date) => {
-    if (v == null) return <text x={x} y={mid + 3} fontSize="9" textAnchor="middle" fill="var(--text-3)">–</text>
+    if (v == null) return <text x={x} y={mid + 4} fontSize="12" textAnchor="middle" fill="var(--text-3)">–</text>
     const h = Math.max(1.5, (Math.abs(v) / max) * half)
     const down = v < 0
     const text = `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`
     return (
       <g data-testid={`step-${kind}`} data-value={v} data-date={date}>
-        <rect x={x - 4} width="8" y={down ? mid : mid - h} height={h} rx="2" fill={fill} />
-        <text x={x} y={down ? mid + h + 9 : mid - h - 3} fontSize="8" fontWeight="700" textAnchor="middle" fill="var(--text-2)" className="tabular-nums">{text}</text>
+        <rect x={x - 6} width="12" y={down ? mid : mid - h} height={h} rx="2" fill={fill} />
+        <text x={x} y={down ? mid + h + 13 : mid - h - 4} fontSize="11.5" fontWeight="700" textAnchor="middle" fill="var(--text-2)" className="tabular-nums">{text}</text>
       </g>
     )
   }
   return (
     <div className="card p-3" data-testid="scan-steps">
-      <p className="t-caption" style={{ color: 'var(--text-2)' }}>Scan to scan</p>
-      <p className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>What each scan changed: fat and lean mass since the scan before.</p>
+      <p className="text-[17px] font-semibold">What did each scan change?</p>
+      <p className="text-[15px] font-semibold tabular-nums" data-testid="scan-steps-answer">{stepAnswer(steps.at(-1))}</p>
       <div ref={box} className="mt-2 overflow-x-auto" data-testid="scan-steps-scroll">
         <svg width={width} height={STEP_H} role="img" aria-label="Fat mass and lean mass change from each Evolt scan to the one before">
+          <text x={4} y={14} fontSize="11.5" fontWeight="700" fill="var(--text-3)" data-testid="axis-unit">kg change</text>
           <line x1="0" x2={width} y1={mid} y2={mid} stroke="var(--text-3)" strokeWidth="1" />
           {steps.map((x, i) => {
             const left = width - (steps.length - i) * STEP_GW
             const cx = left + STEP_GW / 2
             return (
               <g key={x.date} data-testid="step-group" data-date={x.date}>
-                {bar(x.fat, cx - 6, x.fat != null && x.fat > 0 ? BAD : GOOD, 'fat', x.date)}
-                {bar(x.lean, cx + 6, 'var(--series-muscle)', 'lean', x.date)}
-                <text x={cx} y={STEP_H - 10} fontSize="8" fontWeight="600" textAnchor="middle" fill="var(--text-3)" className="tabular-nums">{format(parseISO(x.date), 'd MMM')}</text>
-                <text x={cx} y={STEP_H - 1} fontSize="7" fontWeight="600" textAnchor="middle" fill="var(--text-3)" className="tabular-nums">{format(parseISO(x.date), 'yyyy')}</text>
+                {bar(x.fat, cx - 16, x.fat != null && x.fat > 0 ? BAD : GOOD, 'fat', x.date)}
+                {bar(x.lean, cx + 16, 'var(--series-muscle)', 'lean', x.date)}
+                <text x={cx} y={STEP_H - 15} fontSize="12" fontWeight="600" textAnchor="middle" fill="var(--text-3)" className="tabular-nums">{format(parseISO(x.date), 'd MMM')}</text>
+                <text x={cx} y={STEP_H - 2} fontSize="11" fontWeight="600" textAnchor="middle" fill="var(--text-3)" className="tabular-nums">{format(parseISO(x.date), 'yyyy')}</text>
               </g>
             )
           })}
         </svg>
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium" style={{ color: 'var(--text-3)' }}>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium" style={{ color: 'var(--text-2)' }} data-testid="chart-legend">
         <span><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: GOOD }} />Fat mass down</span>
         <span><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: BAD }} />Fat mass up</span>
         <span><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--series-muscle)' }} />Lean mass (up is good)</span>
@@ -461,9 +592,9 @@ function DexaRow({ onOpen }) {
   return (
     <button onClick={onOpen} className="card flex w-full items-center gap-3 p-4 text-left" data-testid="dexa-row">
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-black">DEXA scans</span>
-        <span className="block text-xs font-medium tabular-nums" style={{ color: 'var(--text-3)' }}>
-          {scans.length ? `${scans.length} scan${scans.length === 1 ? '' : 's'} · latest ${format(parseISO(last.date), 'd MMM yyyy')}` : 'None yet. Add one, compared only with other DEXA scans.'}
+        <span className="block text-[17px] font-semibold">DEXA scans</span>
+        <span className="block text-sm font-medium tabular-nums" style={{ color: 'var(--text-2)' }}>
+          {scans.length ? `${scans.length} scan${scans.length === 1 ? '' : 's'} · latest ${format(parseISO(last.date), 'd MMM yyyy')}` : 'None yet'}
         </span>
       </span>
       <ChevronRight size={16} style={{ color: 'var(--text-3)' }} />
@@ -474,7 +605,7 @@ function DexaRow({ onOpen }) {
 // ------------------------------------------------------------------- view
 
 /** Body › Composition: one story, top to bottom. */
-export default function CompositionView({ onLog, onOpenStart, onOpenDexa }) {
+export default function CompositionView({ onLog, onOpenStart, onOpenDexa, onImport }) {
   const measurements = useStore((s) => s.measurements)
   const [metric, setMetric] = useState(null)
   const scans = useMemo(() => measurements.filter((m) => m.source === 'scan' && /evolt/i.test(m.device || '')), [measurements])
@@ -495,6 +626,7 @@ export default function CompositionView({ onLog, onOpenStart, onOpenDexa }) {
           <StartBox onOpenStart={onOpenStart} />
         </>
       ) : <Hero onLog={onLog} onOpenStart={onOpenStart} />}
+      {anyComposition ? <p className="-mb-1 px-1 text-[13px] font-medium" style={{ color: 'var(--text-3)' }}>Chips show the change since your start</p> : null}
       {anyComposition ? (
         <Stagger className="grid grid-cols-2 gap-3" data-testid="key-tiles">
           {KEY_TILES.map((d) => <KeyTile key={d.key} def={d} onOpen={setMetric} />)}
@@ -502,6 +634,7 @@ export default function CompositionView({ onLog, onOpenStart, onOpenDexa }) {
       ) : null}
       <AllMetrics onOpen={setMetric} />
       <SegmentMap measurements={measurements} />
+      <AllScans onImport={onImport} />
       <ScanCompare scans={scans} />
       <DexaRow onOpen={onOpenDexa} />
       <GoalCard />

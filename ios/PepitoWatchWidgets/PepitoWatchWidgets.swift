@@ -70,11 +70,11 @@ struct WatchWidgetRoot<Content: View>: View {
 struct WatchReadinessWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "PepitoWatchReadiness", provider: WatchProvider(kind: .readiness)) { entry in
-            WatchWidgetRoot(.readiness) { ReadinessComplication(readiness: entry.snapshot?.readiness) }
+            WatchWidgetRoot(.readiness) { ReadinessFamilyView(entry: entry) }
         }
         .configurationDisplayName("Readiness")
         .description("Today's readiness score.")
-        .supportedFamilies([.accessoryCircular])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular])
     }
 }
 
@@ -110,7 +110,20 @@ struct WatchSaunaWidget: Widget {
         }
         .configurationDisplayName("Sauna")
         .description("This week's sessions; opens the sauna in one tap.")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner])
+        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryRectangular])
+    }
+}
+
+/// Readiness: the gauge on the face, the score with sleep and HRV in the Smart Stack.
+struct ReadinessFamilyView: View {
+    let entry: WatchEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .accessoryRectangular {
+            ReadinessRectangular(readiness: entry.snapshot?.readiness)
+        } else {
+            ReadinessComplication(readiness: entry.snapshot?.readiness)
+        }
     }
 }
 
@@ -120,8 +133,62 @@ struct SaunaFamilyView: View {
     var body: some View {
         if family == .accessoryCorner {
             SaunaCornerComplication(sauna: entry.snapshot?.sauna)
+        } else if family == .accessoryRectangular {
+            SaunaRectangular(sauna: entry.snapshot?.sauna)
         } else {
             SaunaCircularComplication(sauna: entry.snapshot?.sauna)
+        }
+    }
+}
+
+/// The Pepito sleep complication: a moon that opens Start sleep in the evening, the time since
+/// lights out at night, last night's score by day. New entries at 4 am, noon and 6 pm.
+struct SleepEntry: TimelineEntry {
+    let date: Date
+    let state: SleepMode.Complication
+}
+
+struct SleepProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SleepEntry { SleepEntry(date: Date(), state: .start) }
+
+    func getSnapshot(in context: Context, completion: @escaping (SleepEntry) -> Void) {
+        completion(entry(at: Date()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SleepEntry>) -> Void) {
+        let now = Date()
+        var dates = [now]
+        var t = now
+        for _ in 0..<4 { t = SleepMode.nextChange(after: t); dates.append(t) }
+        completion(Timeline(entries: dates.map { entry(at: $0) }, policy: .after(dates.last ?? now.addingTimeInterval(6 * 3600))))
+    }
+
+    private func entry(at date: Date) -> SleepEntry {
+        let snap = SharedStore.shared().readSnapshot()
+        let night = SleepMode.load(RestlessStart.defaults)
+        return SleepEntry(date: date, state: SleepMode.complication(now: date, night: night, lastNight: snap?.sleep?.lastNight))
+    }
+}
+
+struct WatchSleepWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "PepitoWatchSleep", provider: SleepProvider()) { entry in
+            WatchWidgetRoot(.sleep) { SleepFamilyView(entry: entry) }
+        }
+        .configurationDisplayName("Pepito sleep")
+        .description("Start sleep with one tap; last night's score in the morning.")
+        .supportedFamilies([.accessoryCircular, .accessoryCorner])
+    }
+}
+
+struct SleepFamilyView: View {
+    let entry: SleepEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .accessoryCorner {
+            SleepCornerComplication(state: entry.state)
+        } else {
+            SleepCircularComplication(state: entry.state)
         }
     }
 }
@@ -132,5 +199,6 @@ struct PepitoWatchWidgetsBundle: WidgetBundle {
         WatchReadinessWidget()
         WatchNextDoseWidget()
         WatchSaunaWidget()
+        WatchSleepWidget()
     }
 }

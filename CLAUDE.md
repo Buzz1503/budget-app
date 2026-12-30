@@ -57,8 +57,9 @@ an iOS app (bundle id com.buzz.pepito). State is one persisted Zustand store,
   (`seriesByFamily`, `familySeries`). Weight, body fat, fat/lean/muscle mass are not
   typed in; tape still is. Start entry: 1 Jan 2025, Evolt, estimated. Scan fields live in `src/body/scanFields.ts`; skeletal muscle is
   never muscle mass, visceral level never visceral fat.
-- Scans: `src/data/evolt_scans.json` imported by v22 (`scanHistory.ts`); More › Import
-  scans uses `scanImport.ts` (dedupe on date + time + device).
+- Scans: `src/data/evolt_scans.json` imported by v22 (`scanHistory.ts`). More › Import (`components/data/ImportFiles.jsx`,
+  also "+" on Composition › All scans) reads any mix of files: Evolt PDFs, Withings export (zip or CSV), Withings
+  Medical Report PDF, scan JSON. See "Imports" below.
 - Charts: `TrendChart.jsx`, maths in `src/body/chartPoints.ts`; body metrics via `BodyChart.jsx`
   (one source, Scale | Evolt, saved in `chartSources`). Lanes (`Lanes.jsx`, `src/body/lanes.ts`)
   under every chart. Series colours only from `--series-*` tokens. Ranges fit the data
@@ -190,9 +191,13 @@ an iOS app (bundle id com.buzz.pepito). State is one persisted Zustand store,
   minutes each send a notification at that moment with when and why; `SleepSoundsNotices.scheduleChecks` plans a bedtime
   check ("not listening yet") for 7 nights, cleared once listening starts. A tap sets `pendingStart`, the web layer starts
   in the foreground (`startIfAsked`). The Stop shortcut never answers a bare "was not running" (`notRunningWords`).
-- Night card (`components/health/NightCard.jsx`, maths in `src/sleep/nightView.ts`): stages and the
-  Move, Sound, HR, SpO2 lanes on one clock, one crosshair (`momentAt`), restless bands, What happened
-  (`whatHappened`), the summary line (`nightSummary`), full screen down to 30 minutes (`zoomNight`).
+- Night card (`components/health/NightCard.jsx`, maths in `src/sleep/nightView.ts`, touch in `src/sleep/nightGestures.ts`):
+  stages as coloured blocks, one row each (Awake, REM, Core, Deep; `--stage-*` tokens, totals under the names), then
+  Move, Sound, HR, SpO2 lanes on one clock. Touch: `touch-action: pan-y`, the first 9 px decide page or chart
+  (`lockDirection`); sideways drag is the crosshair, or pans when zoomed (hold 200 ms first for the crosshair); pinch
+  zooms the time axis on the card (30 minutes to the night, `pinchZoom`); double tap resets; a tap never opens full
+  screen (only the expand icon). Overview strip while zoomed; fixed-height panel above the chart while dragging
+  (`crosshairCells`); ticks by width (`tickStepMin`, `tickPlace` keeps the last label in). What happened (`whatHappened`).
 - Sleep sounds schedule (`sleepSettings.schedule`, default on, 21:00 to 05:00): the phone stops at the
   scheduled time itself (`SleepSoundsCore.until`, stop reason "scheduled"); on iOS 18+ the
   "Start sleep sounds on schedule" intent is an `AudioRecordingIntent` with the Sleep sounds Live
@@ -201,8 +206,10 @@ an iOS app (bundle id com.buzz.pepito). State is one persisted Zustand store,
   `checkSetup` over the start log.
 - Apnea (`src/sleep/apnea.ts`, "Screen, not a diagnosis"), nightmares (`nightmares.ts`, estimate,
   calibrated from 10 confirmed nights), overnight extras (`src/health/overnight.ts`, NIGHTS_SCHEMA 4).
-- Native: Watch restlessness (CMSensorRecorder, `RestlessRecorder`, backup start from complications via
-  `ios/WatchShared/RestlessStart.swift`), iPhone Sleep sounds (SoundAnalysis, `SleepSounds.swift`, Start and
+- Native: Watch restlessness (CMSensorRecorder records only the window asked for, so `RestlessStart.request` asks for a
+  fresh 12 h on every app run, snapshot, Sleep sounds start, 9 pm schedule and Start sleep, `RestlessRecording.Trigger`;
+  `RestlessRecorder` reads every unsent night of the last 3 days in 12 h pieces; the phone matches a summary to its
+  night by overlap, `restlessForNight`, and the Move lane waits for the Watch on the latest night, `moveLane`), iPhone Sleep sounds (SoundAnalysis, `SleepSounds.swift`, Start and
   Stop sleep sounds App Intents for a Shortcuts automation), Screen Time late use (`PepitoLateUse`).
 - Prompts (`src/sleep/prompts.ts`): evening factors 30 min before planned bedtime, morning check 30 min after
   wake, skipped once answered, following Remind me on; the Watch plans the same ids from `sleep.prompts`.
@@ -219,3 +226,39 @@ an iOS app (bundle id com.buzz.pepito). State is one persisted Zustand store,
   console); every screen sits in an `ErrorBoundary`. Cold start is recorded on Home (`src/lib/coldStart.js`).
 - Screens other than Home are lazy (`App.jsx`); long lists use `components/ui/LongList.jsx`.
 - No em dashes in UI copy: write a comma, colon or full stop.
+
+## Easy to read (elite pass)
+
+- Shared pieces in `components/ui/Glance.jsx`, logic in `src/lib/glance.ts`: every card leads with one `AnswerLine`,
+  changes are `StatRow`s with a `DeltaChip` coloured by `betterOf(metric)` (accent better, amber worse, grey none or
+  no better side, weight has none), engine labels become `StatusDot` (Clear, Possible, Normal, Early), caveats sit
+  behind `InfoButton`, locked items collapse into one `ProgressRow`. Three text levels only.
+- Every chart passes `src/body/chartGlance.ts`: a question title (`CHART_QUESTION`), one answer line, y axis unit in
+  words (`axisUnit`), better hint, a legend whenever there is more than one kind of mark. Full screen views render
+  through a portal to `document.body` (a transformed ancestor traps `position: fixed`).
+- Design review harness (dev only): `node scripts/design-review.mjs [screens] [--out dir]` seeds data via
+  `?preview=<screen>` (`src/dev/preview.js`), shoots 390 x 844 and flags em dashes. Final shots in `design-review/final/`
+  (committed); everything else under `design-review/` is ignored.
+
+## Watch sleep mode
+
+- PepitoCore `SleepMode.swift` (phase, complication state, recording window, the `sleepMode` message), views in
+  `PepitoWatchUI/SleepModeViews.swift`. Start sleep: lights-out saved in App Group defaults, movement recording made
+  to cover 10 h, `sendMessage` (else `transferUserInfo`) asks the iPhone to start Sleep sounds by "watch"; a start iOS
+  blocks from the background falls back to the time-sensitive "Tap to start Sleep sounds". "I'm up" stops them
+  (`watchUp`). The web layer keeps times in `sleepModeLog` (`src/sleep/sleepMode.ts`); the snapshot carries
+  `sleep.lastNight` for the morning screen.
+
+## Imports
+
+- Pure code in `src/body/import`: `pdfLines.ts` (items grouped by y, sorted by x, positions kept), `evoltPdf.ts`
+  (page 1 and YOUR NUTRITION, values by label and position, `checkEvolt`: lean + fat vs weight 0.3, ICF + ECF vs TBW
+  0.3, body fat % 0.5, regions' fat vs fat mass 1.0, regions' lean between 0.75 x and LBM + 1.0, since head and neck
+  are in no region), `withings.ts` (CSV columns by header name, zip via DecompressionStream, Medical Report summary),
+  `plan.ts` (rows, statuses New / Already imported / Needs a check / Not recognised, duplicates: same device + date +
+  time, or same date and weight within 0.1 kg in the same family, Health weigh-ins included). IO in `src/lib/importFiles.js`.
+- Imports only add (`importBody`; an id clash gets a suffix); nothing is merged or replaced. Withings rows are Scale,
+  source `withings`; muscle, bone and hydration live on `withingsMuscleMass`, `withingsBoneMass`, `withingsHydration`.
+  Reports go in `withingsReports` (in the backup), shown under All metrics › Withings reports, never charted.
+- Real PDFs only in `test-fixtures/private/` (gitignored); `pdfReal.test.js` skips without them. Synthetic fixtures in
+  `fixtures.ts`. `snapshotWatched` (`native/runtime.js`) includes body data so an import refreshes the snapshot.
