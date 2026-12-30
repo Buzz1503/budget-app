@@ -124,6 +124,15 @@ final class SnapshotChangeTests: XCTestCase {
         XCTAssertEqual(s.days[0].items.first { $0.refId == "reta" }?.status, .logged)
     }
 
+    func testUndoFromTheWatchPutsTheItemBackAsDue() throws {
+        var s = try fixture()
+        s.apply(PendingAction(type: .logDose, source: .watch, payload: .init(date: "2026-10-20", refId: "reta")))
+        XCTAssertEqual(s.days[0].items.first { $0.refId == "reta" }?.status, .logged)
+        s.apply(PendingAction(type: .undoDose, source: .watch, payload: .init(date: "2026-10-20", refId: "reta")))
+        XCTAssertEqual(s.days[0].items.first { $0.refId == "reta" }?.status, .due)
+        XCTAssertEqual(PendingAction.ActionType(rawValue: "undoDose"), .undoDose)
+    }
+
     func testSaunaStartAndStopUpdateTheWeek() throws {
         var s = try fixture()
         s.apply(PendingAction(type: .stopSauna, source: .widget, payload: .init(stoppedAt: s.sauna.active!.startedAt + 25 * 60_000)))

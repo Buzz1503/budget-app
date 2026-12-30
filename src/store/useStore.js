@@ -27,6 +27,7 @@ import { pushDestination, isDue } from '../lib/due'
 import { reanchoredWeekdays, restartedPeptide } from '../lib/logAnything'
 import { isMyBlend, partsOfDose, nextBlend, blendCompoundFields, splitPart, recipeLine, kpvGhkBlend } from '../lib/blends'
 import { planStocktake, STOCKTAKE_2026_12_29 } from '../lib/stocktake'
+import { addAudit, pruneAudit } from '../lib/interact'
 import { enrichPeptide } from '../lib/reference'
 import { toPeptide } from '../lib/wizardDefaults'
 import { countEntries } from '../lib/backup'
@@ -119,6 +120,8 @@ function initialState() {
     excludedNights: {},
     // stocktakes applied: [{ id, label, date, appliedAt, removed }] (the empty rows removed are kept here)
     stocktakes: [],
+    // undone actions, hidden, kept 30 days: [{ id, message, source, undoneAt }]
+    undoAudit: [],
     // overnight outside temperature per night from Open-Meteo: { [date]: { avgC, minC, at } }
     weatherNights: {},
     weatherSettings: { lat: -27.6, lon: 153.12, place: 'Rochedale South, Brisbane', enabled: true },
@@ -319,6 +322,8 @@ function initialState() {
     settings: {
       currency: 'AUD', fx_usd_to_aud: DEFAULT_FX_USD_TO_AUD, restockLeadDays: 30,
       disclaimerDismissed: false, haptics: true, sound: false,
+      // Settings › Motion and haptics: 'full' | 'calm' | 'off' (iOS Reduce Motion caps it at calm)
+      motion: 'full',
     },
   }
 }
@@ -669,16 +674,45 @@ const useStore = create(
        * second implementation of "what the opposite of this action is" to fall
        * out of step with the first.
        */
-      showToast(message, undo = null, { dwell = null } = {}) {
-        set({ toast: { message, undo, nonce: ++toastNonce, ...(dwell ? { dwell } : {}) } })
+      // Every toast stays six seconds (the elite pass): long enough to catch a
+      // mis-tap, short enough not to sit on the screen. A `dwell` passed by
+      // older callers is ignored.
+      showToast(message, undo = null, { kind = null } = {}) {
+        set({ toast: { message, undo, nonce: ++toastNonce, ...(kind ? { kind } : {}) } })
       },
       dismissToast() {
         set({ toast: null })
       },
       runUndo() {
         const t = get().toast
-        if (t?.undo) t.undo()
+        if (t?.undo) {
+          t.undo()
+          get()._auditUndo(t.message)
+          haptic('undo')
+        }
         set({ toast: null })
+      },
+      /** Run an undo from somewhere other than the toast (a row's Undo, the Watch), and keep it in the audit trail. */
+      runUndoFn(message, fn) {
+        if (typeof fn !== 'function') return false
+        fn()
+        get()._auditUndo(message)
+        haptic('undo')
+        return true
+      },
+      /** The hidden audit trail: what was undone and when, for 30 days. */
+      _auditUndo(message, source = 'phone') {
+        set((s) => ({ undoAudit: addAudit(s.undoAudit, { message: String(message || ''), source }) }))
+      },
+      /**
+       * An undo that puts back exactly what was there: the named slices of the
+       * store as they were before the action. Used by the actions added in the
+       * elite pass (vial open, bin, add or remove a sealed vial).
+       */
+      _snapshotUndo(keys) {
+        const s = get()
+        const before = Object.fromEntries(keys.map((k) => [k, s[k]]))
+        return () => { set(before); get()._refreshVialPrompts?.() }
       },
 
       // ---------- peptides ----------
@@ -1257,7 +1291,7 @@ const useStore = create(
         const message = change
           ? `${name} is now ${dose} ${unit}${units != null ? ` (${units} units)` : ''} from today`
           : `${name} logged${!due ? ' as extra' : ''}${scheduleWords ? `, ${scheduleWords}` : ''}`
-        if (source === 'phone') get().showToast(message, () => { for (const fn of [...undo].reverse()) fn() }, { dwell: 10000 })
+        if (source === 'phone') get().showToast(message, () => { for (const fn of [...undo].reverse()) fn() })
         return { logId, extra: !due, change, message }
       },
 
@@ -1312,7 +1346,7 @@ const useStore = create(
           titration: { ...st.titration, [peptideId]: before.titration },
           doseEvents: before.doseEvents,
         }))
-        if (!quiet) get().showToast(`${p.shortName || p.name} restarts ${d === todayStr() ? 'today' : `on ${d}`}`, undo, { dwell: 10000 })
+        if (!quiet) get().showToast(`${p.shortName || p.name} restarts ${d === todayStr() ? 'today' : `on ${d}`}`, undo)
         return { undo }
       },
 
@@ -1326,7 +1360,7 @@ const useStore = create(
         const before = { ...p }
         set((st) => ({ peptides: st.peptides.map((x) => (x.id === peptideId ? { ...x, scheduleWeekdays: days, scheduleChanges: [...(x.scheduleChanges || []), { date: d, from: x.scheduleWeekdays || null, to: days }] } : x)) }))
         const undo = () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === peptideId ? before : x)) }))
-        if (!quiet) get().showToast(`${p.shortName || p.name}: today is day 1`, undo, { dwell: 10000 })
+        if (!quiet) get().showToast(`${p.shortName || p.name}: today is day 1`, undo)
         return { undo }
       },
 
@@ -1336,7 +1370,7 @@ const useStore = create(
         if (!p) return null
         const id = get().startPause({ peptideIds: [peptideId], endsOn: until, startedOn: from || todayStr(), reason: 'break' })
         if (!id) return null
-        get().showToast(`${p.shortName || p.name} paused${until ? ` until ${until}` : ''}`, () => get().removePause(id), { dwell: 10000 })
+        get().showToast(`${p.shortName || p.name} paused${until ? ` until ${until}` : ''}`, () => get().removePause(id))
         return id
       },
 
@@ -1353,7 +1387,7 @@ const useStore = create(
         set({ supplementLogs: [...s.supplementLogs, row] })
         if (source === 'phone') {
           get()._feedback('success')
-          get().showToast(`${supp.name} taken`, () => set((st) => ({ supplementLogs: st.supplementLogs.filter((l) => l.id !== row.id) })), { dwell: 10000 })
+          get().showToast(`${supp.name} taken`, () => set((st) => ({ supplementLogs: st.supplementLogs.filter((l) => l.id !== row.id) })))
         }
         return row
       },
@@ -1873,7 +1907,7 @@ const useStore = create(
           stockAdjustments: [...(st.stockAdjustments || []), ...adjustments],
           stocktakes: [...(st.stocktakes || []), { id: take.id, label: take.label, date: take.date, appliedAt: now.toISOString(), removed: plan.remove.map((id) => byId.get(id)).filter(Boolean) }],
         }))
-        get().showToast(`${take.label} applied: ${plan.after.total} sealed vials`, () => set(before), { dwell: 10000 })
+        get().showToast(`${take.label} applied: ${plan.after.total} sealed vials`, () => set(before))
         get()._refreshVialPrompts()
         return plan
       },
@@ -1894,14 +1928,14 @@ const useStore = create(
         if (prev) {
           const before = { ...prev }
           set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? { ...x, name, shortName: '', blend, ladder: fields.ladder, recon: fields.recon } : x)) }))
-          get().showToast(`${name} saved, from the next batch`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })), { dwell: 10000 })
+          get().showToast(`${name} saved, from the next batch`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })))
           return id
         }
         const newId = get().addPeptide({
           id: `blend-${Date.now()}`, name, frequency: 'daily', timing: 'Flexible', slot: 'AM', route: 'SubQ',
           onProtocol: false, blend, ...fields,
         })
-        if (newId) get().showToast(`${name} saved. Add it to your protocol when you want to use it`, () => get()._removeBlend(newId), { dwell: 10000 })
+        if (newId) get().showToast(`${name} saved. Add it to your protocol when you want to use it`, () => get()._removeBlend(newId))
         return newId
       },
       /** Undo a blend just made: it has no logs yet, so it goes. A blend with history is never removed. */
@@ -1926,7 +1960,7 @@ const useStore = create(
           get()._openRun(id, t)
           get()._recordDoseEvent(id, 'start', { date: t, to: before.ladder?.floor ?? null, unit: before.ladder?.unit ?? null })
         }
-        get().showToast(`${before.shortName || before.name} ${on ? 'added to your protocol' : 'is stock only now'}`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })), { dwell: 10000 })
+        get().showToast(`${before.shortName || before.name} ${on ? 'added to your protocol' : 'is stock only now'}`, () => set((st) => ({ peptides: st.peptides.map((x) => (x.id === id ? before : x)) })))
       },
       /**
        * Mix a new batch of a blend. Each part comes out of its own stock: whole
@@ -1988,7 +2022,7 @@ const useStore = create(
           vialPrompts: s2.vialPrompts.filter((x) => x.peptideId !== blendId),
           lastVialChange: null,
         }))
-        get().showToast(`New batch of ${label}. ${recipe}`, () => set(before), { dwell: 10000 })
+        get().showToast(`New batch of ${label}. ${recipe}`, () => set(before))
         get()._refreshVialPrompts()
         return { opened: true, blend: true, recipe, open }
       },
@@ -2744,17 +2778,28 @@ const useStore = create(
         const s = get()
         if (s.skips.some((k) => k.kind === 'supplement' && k.supplementId === supplementId && k.date === t)) return
         const sup = s.supplements.find((x) => x.id === supplementId)
+        const id = `sk-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`
         set({
           skips: [...s.skips, {
-            id: `sk-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            id,
             kind: 'supplement', supplementId, date: t, at: new Date().toISOString(),
             name: sup?.name || '', reason: reason || '',
           }],
         })
+        get()._feedback('skip')
+        get().showToast(`Skipped ${sup?.name || 'it'}`, () => set((st) => ({ skips: st.skips.filter((k) => k.id !== id) })))
       },
       /** Skip several at once — a whole co-draw group, or a multi-selection. */
-      skipMany(peptideIds = [], reason = '', dateStr = null) {
+      skipMany(peptideIds = [], reason = '', dateStr = null, { quiet = false } = {}) {
+        const t = dateStr || todayStr()
+        const before = new Set(get().skips.map((k) => k.id))
         for (const id of peptideIds) get().skipDose(id, reason, dateStr)
+        const added = get().skips.filter((k) => !before.has(k.id)).map((k) => k.id)
+        if (quiet || !added.length) return added
+        const names = get().skips.filter((k) => added.includes(k.id)).map((k) => k.name).filter(Boolean)
+        get().showToast(added.length === 1 ? `Skipped ${names[0] || 'it'}${t !== todayStr() ? ` on ${t}` : ''}` : `Skipped ${added.length}`,
+          () => set((st) => ({ skips: st.skips.filter((k) => !added.includes(k.id)) })))
+        return added
       },
       /** Undo a skip, putting the occurrence back on today's list. */
       unskip(id) {
@@ -2995,6 +3040,24 @@ const useStore = create(
             case 'snoozeOrder':
               get().snoozeOrder(o.peptideId)
               break
+            // Undo from the Watch or a widget: the same reversal as the phone's row Undo, kept in the audit trail
+            case 'unlog': {
+              const gone = get().unlogToday(o.peptideId, o.date)
+              if (gone) get()._auditUndo(`Undo ${gone.name || o.peptideId} (${o.date})`, 'watch')
+              break
+            }
+            case 'untake': {
+              if (get().supplementLogs.some((l) => l.supplementId === o.supplementId && l.date === o.date)) {
+                set((st) => ({ supplementLogs: st.supplementLogs.filter((l) => !(l.supplementId === o.supplementId && l.date === o.date)) }))
+                get()._auditUndo(`Undo take ${o.supplementId} (${o.date})`, 'watch')
+              }
+              break
+            }
+            case 'unskip': {
+              set((st) => ({ skips: st.skips.filter((k) => !(k.date === o.date && k.kind === o.kind && (o.kind === 'peptide' ? k.peptideId : k.supplementId) === o.refId)) }))
+              get()._auditUndo(`Undo skip ${o.refId} (${o.date})`, 'watch')
+              break
+            }
             case 'logAnything':
               get().logAnything(o.peptideId, { at: o.at, doseValue: o.doseValue, doseChoice: o.doseChoice, choice: 'once', source: o.source || 'watch' })
               break
@@ -3706,6 +3769,8 @@ const useStore = create(
       onRehydrateStorage: () => (state) => {
         state?.enrichLibraryFromReference?.()
         state?.applyCycleRestarts?.()
+        // the audit trail keeps 30 days
+        if (state?.undoAudit?.length) useStore.setState({ undoAudit: pruneAudit(state.undoAudit) })
       },
     }
   )

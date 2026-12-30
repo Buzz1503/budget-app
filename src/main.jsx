@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import { MotionRoot } from './components/ui/Interact'
 import './index.css'
 import { installErrorLog } from './lib/errorLog'
 
@@ -8,7 +9,9 @@ installErrorLog()
 
 const render = () => ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <MotionRoot>
+      <App />
+    </MotionRoot>
   </React.StrictMode>
 )
 

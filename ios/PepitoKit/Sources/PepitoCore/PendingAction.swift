@@ -29,6 +29,8 @@ public struct PendingAction: Codable, Equatable, Identifiable, Sendable {
         case logExtra
         /// "Restart MOTS-c": a resting or paused compound starts again today with the same plan (payload.refId)
         case restartCompound
+        /// Undo from the Watch or a widget: takes back that day's log, take or skip (payload.date, kind, refId)
+        case undoDose
     }
     public enum Source: String, Codable, Sendable {
         case widget, notification, siri, watch, liveActivity, app
@@ -162,6 +164,12 @@ public extension PendingAction {
 
     static func skip(_ item: Snapshot.Item, date: String, source: Source, at: Date = Date()) -> PendingAction {
         PendingAction(type: .skipDose, at: at, source: source,
+                      payload: Payload(date: date, kind: item.kind.rawValue, refId: item.refId))
+    }
+
+    /// Take back a log, take or skip from the Watch or a widget; the phone applies it through the same path as its own Undo.
+    public static func undo(_ item: Snapshot.Item, date: String, source: Source, at: Date = Date()) -> PendingAction {
+        PendingAction(type: .undoDose, at: at, source: source,
                       payload: Payload(date: date, kind: item.kind.rawValue, refId: item.refId))
     }
 }

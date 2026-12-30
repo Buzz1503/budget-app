@@ -167,13 +167,16 @@ public class PepitoBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// The feel of Log, Take and Skip: the web view has no vibration of its own on iOS.
     @objc func haptic(_ call: CAPPluginCall) {
-        let style = call.getString("style") ?? "light"
-        DispatchQueue.main.async {
-            switch style {
-            case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
-            case "skip": UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        // `kind` is one of the designed patterns (PepitoHaptics); `style` is the older name
+        let kind = call.getString("kind") ?? {
+            switch call.getString("style") ?? "light" {
+            case "success": return "log"
+            case "skip": return "press"
+            default: return "press"
             }
+        }()
+        DispatchQueue.main.async {
+            PepitoHaptics.shared.play(kind)
             call.resolve()
         }
     }

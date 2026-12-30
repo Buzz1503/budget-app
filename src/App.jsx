@@ -12,6 +12,7 @@ import Home from './components/Home'
 import useLowStockDot from './lib/useLowStock'
 import MoreHub from './components/MoreHub'
 import Toast from './components/Toast'
+import { Skeleton } from './components/ui/Interact'
 import VialPromptHost from './components/stock/VialPromptHost'
 import UpdatePrompt from './components/UpdatePrompt'
 import { HEALTH_BUILD, HealthBoot, HealthSettings, SleepTab, ReadinessView } from './health/ui'
@@ -58,7 +59,8 @@ if (import.meta.env.DEV) for (const fn of SCREEN_LOADERS) void fn().catch(() => 
 
 /** While a screen's code loads: a quiet placeholder rather than a blank page. */
 function ScreenLoading() {
-  return <div className="card p-5" aria-busy="true" data-testid="screen-loading"><div className="h-4 w-1/3 rounded-full" style={{ background: 'var(--surface-sunk)' }} /><div className="mt-3 h-3 w-2/3 rounded-full" style={{ background: 'var(--surface-sunk)' }} /></div>
+  // shapes of what is coming, not a spinner or a blank card
+  return <div data-testid="screen-loading"><Skeleton rows={3} /></div>
 }
 
 // full registry of every screen. Home is in the first bundle; every other

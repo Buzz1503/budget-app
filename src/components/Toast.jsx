@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Undo2, X } from 'lucide-react'
 import useStore from '../store/useStore'
 
-const DWELL_MS = 6000
+const DWELL_MS = 6000 // every toast, six seconds
 
 /**
  * A brief line about what just happened, with a way back out of it.
@@ -20,7 +20,7 @@ export default function Toast() {
 
   useEffect(() => {
     if (!toast) return
-    const id = setTimeout(dismissToast, toast.dwell || DWELL_MS)
+    const id = setTimeout(dismissToast, DWELL_MS)
     return () => clearTimeout(id)
   }, [toast?.nonce, dismissToast])
 
@@ -31,15 +31,18 @@ export default function Toast() {
           key={toast.nonce}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
+          exit={{ opacity: 0, y: 24 }}
           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+          // swipe it down to let it go early
+          drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.8 }}
+          onDragEnd={(e, info) => { if (info.offset.y > 36 || info.velocity.y > 400) dismissToast() }}
           className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4"
           style={{ bottom: 'calc(var(--nav-h, 92px) + 12px)' }}
           data-testid="toast"
         >
           <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full px-4 py-3"
             style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-nav)' }}>
-            <p className="min-w-0 flex-1 truncate text-xs font-bold leading-tight">{toast.message}</p>
+            <p className="min-w-0 flex-1 truncate text-[13px] font-bold leading-tight">{toast.message}</p>
             {toast.undo && (
               <button onClick={runUndo} data-testid="toast-undo"
                 className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-black"

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { MOTION_LEVELS, MOTION_LABEL } from '../lib/interact'
 import { motion } from 'framer-motion'
 import * as Icons from 'lucide-react'
 import {
@@ -103,6 +104,20 @@ export default function SettingsTab({ goTo }) {
           <NumberField className="!w-20 text-center" value={settings.restockLeadDays} min={1} integer
             aria-label="Restock lead time in days"
             onChange={(n) => updateSettings({ restockLeadDays: n ?? 1 })} />
+        </Row>
+        {/* Full: springs, swipes and every haptic. Calm: fades and the haptics that
+            mean something. Off: nothing moves or buzzes. iOS Reduce Motion caps it at Calm. */}
+        <Row label="Motion and haptics">
+          <div className="sunk flex p-1" style={{ borderRadius: 'var(--r-pill)' }} data-testid="motion-setting">
+            {MOTION_LEVELS.map((m) => (
+              <button key={m} onClick={() => updateSettings({ motion: m })} data-testid={`motion-${m}`}
+                aria-pressed={(settings.motion || 'full') === m}
+                className="min-h-[32px] rounded-full px-3 text-[13px] font-bold"
+                style={(settings.motion || 'full') === m ? { background: 'var(--accent)', color: 'var(--accent-fg)' } : { color: 'var(--text-2)' }}>
+                {MOTION_LABEL[m]}
+              </button>
+            ))}
+          </div>
         </Row>
         <Row label="Haptics">
           <button onClick={() => updateSettings({ haptics: !settings.haptics })}

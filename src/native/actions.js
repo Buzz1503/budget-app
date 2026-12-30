@@ -19,7 +19,9 @@ export const ACTION_TYPES = ['logDose', 'logSlot', 'skipDose', 'snoozeDose', 'pu
   // the rating step after a Watch session
   'saunaRating',
   // "Log something else" (Watch, Siri): any item, any day, as Just this once; and a restart
-  'logExtra', 'restartCompound']
+  'logExtra', 'restartCompound',
+  // Undo from the Watch or a widget: takes back that day's log, take or skip
+  'undoDose']
 /** How many applied action ids are remembered, so a replayed queue changes nothing. */
 export const REMEMBER_IDS = 500
 
@@ -137,6 +139,19 @@ export function applyPendingActions(state, actions = [], { dueOn = null } = {}) 
         for (const id of live) {
           skipped.add(`${date}|${kind}|${id}`)
           ops.push(kind === 'supplement' ? { op: 'skipSupplement', supplementId: id, date } : { op: 'skipDose', peptideId: id, date })
+        }
+        applied.push(a.id)
+        break
+      }
+      case 'undoDose': {
+        // what the Watch or a widget just did, taken back: the day's log, take or skip
+        const kind = p.kind || 'peptide'
+        const refs = Array.isArray(p.refIds) && p.refIds.length ? p.refIds : [p.refId]
+        const known = kind === 'supplement' ? supplements : peptides
+        const live = refs.filter((id) => known.has(id) && ((kind === 'peptide' ? logged : taken).has(`${date}|${id}`) || skipped.has(`${date}|${kind}|${id}`)))
+        if (!live.length) { set(a, refs.every((id) => !known.has(id)) ? 'missing' : 'nothing'); break }
+        for (const id of live) {
+          if (skipped.has(`${date}|${kind}|${id}`)) { skipped.delete(`${date}|${kind}|${id}`); ops.push({ op: 'unskip', kind, refId: id, date }) } else if (kind === 'peptide') { logged.delete(`${date}|${id}`); ops.push({ op: 'unlog', peptideId: id, date }) } else { taken.delete(`${date}|${id}`); ops.push({ op: 'untake', supplementId: id, date }) }
         }
         applied.push(a.id)
         break

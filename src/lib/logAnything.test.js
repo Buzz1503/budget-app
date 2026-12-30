@@ -187,7 +187,7 @@ describe('logging through the store', () => {
     expect(s.doseLogs[0]).toMatchObject({ peptideId: 'kpv', extra: true, doseValue: 100, date: SAT })
     expect(s.peptides.find((p) => p.id === 'kpv').scheduleWeekdays).toBeUndefined()
     expect(s.toast.message).toBe('KPV logged as extra')
-    expect(s.toast.dwell).toBe(10000)
+    expect(s.toast.dwell).toBeUndefined() // every toast is six seconds now
   })
   it('Just this dose leaves the protocol as it is; Make this my new dose changes it from today and records a dose step', () => {
     useStore.getState().logAnything('reta', { doseValue: 8 })

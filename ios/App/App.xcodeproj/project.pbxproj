@@ -32,6 +32,7 @@
 		6E299F9EC7910B52BD13E725 /* PepitoWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C111B3E7F043D0895E03329 /* PepitoWidgets.swift */; };
 		707FFC6BD3344C5A2CC99EAC /* SaunaWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA32A6878651502297B4B82 /* SaunaWorkoutManager.swift */; };
 		740E6EB544776410CECFFBD7 /* PepitoCameraPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EEED8134FB2AD3B7DA7A9F1 /* PepitoCameraPlugin.swift */; };
+		756050BD9E1C22E496773CCB /* PepitoHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D49401BE4AD39582FE4196 /* PepitoHaptics.swift */; };
 		78D37890AE4E63E2FD27E594 /* PepitoBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6394D0645D8B463A8FF282 /* PepitoBridgePlugin.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		996E84AA92D03905FB90ECF0 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 373BC1DF8EEF445A4E090C10 /* Screens.swift */; };
@@ -158,6 +159,7 @@
 		66373078718C7DB9F556DE0B /* ActionSink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActionSink.swift; sourceTree = "<group>"; };
 		6D22FC654EA8DD404E6AA366 /* PepitoWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PepitoWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6DDDAD64C778128FCC00B88A /* PepitoBridgePlugin+Lock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "PepitoBridgePlugin+Lock.swift"; sourceTree = "<group>"; };
+		78D49401BE4AD39582FE4196 /* PepitoHaptics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoHaptics.swift; sourceTree = "<group>"; };
 		7C111B3E7F043D0895E03329 /* PepitoWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PepitoWidgets.swift; sourceTree = "<group>"; };
 		844E7276129F99CB5BC4ED68 /* SaunaActivityController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SaunaActivityController.swift; sourceTree = "<group>"; };
 		88C6266E72ABDEC7D85FDB3B /* NotificationHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationHandler.swift; sourceTree = "<group>"; };
@@ -258,6 +260,7 @@
 				1F99A1F5235C851292909F3B /* PepitoSleepPlugin.swift */,
 				9820238C32C53DF0D36630FB /* PepitoFilesPlugin.swift */,
 				3EEED8134FB2AD3B7DA7A9F1 /* PepitoCameraPlugin.swift */,
+				78D49401BE4AD39582FE4196 /* PepitoHaptics.swift */,
 			);
 			name = Native;
 			path = Native;
@@ -594,6 +597,7 @@
 				A583A85466FF90ABF87C1B70 /* PepitoSleepPlugin.swift in Sources */,
 				492A601B88D78F923EBF2651 /* PepitoFilesPlugin.swift in Sources */,
 				740E6EB544776410CECFFBD7 /* PepitoCameraPlugin.swift in Sources */,
+				756050BD9E1C22E496773CCB /* PepitoHaptics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1,3 +1,4 @@
+import { kindOf, hapticAllowed, WEB_PATTERN } from './interact'
 // Optional haptics + sound. Both degrade silently if unavailable or disabled.
 let audioCtx = null
 
@@ -6,22 +7,33 @@ let audioCtx = null
 // (the import sits behind the build constant so none of it reaches the web build)
 let bridge = null
 const nativeHaptic = __NATIVE__
-  ? async (style) => {
+  ? async (kind) => {
     try {
       if (!bridge) bridge = { b: (await import('../native/runtime')).PepitoBridge }
-      await bridge.b.haptic({ style })
+      await bridge.b.haptic({ kind })
     } catch { /* no plugin */ }
   }
   : null
 
+// The motion level in force (App keeps it in step with the setting and iOS
+// Reduce Motion); haptics read it here so no component has to pass it down.
+let level = 'full'
+let hapticsOn = true
+export function setFeedbackLevel(next, on = true) { level = next; hapticsOn = on !== false }
+export function feedbackLevel() { return level }
+
 /**
- * A tap you can feel. `pattern` is a vibration in ms on the web; on the
- * iPhone a number is a light tap, 'success' the logged feel, 'skip' a soft one.
+ * A tap you can feel, by kind: tick, press, log, complete, undo, warn, vialOpen
+ * (src/lib/interact.js). On the iPhone each is a designed Core Haptics pattern
+ * (PepitoHaptics.swift); on the web a short vibration where there is one. The
+ * older calls ('success', 'skip', a number) map to the nearest kind.
  */
-export function haptic(pattern = 12) {
+export function haptic(pattern = 'press') {
+  const kind = kindOf(pattern)
+  if (!hapticAllowed(kind, level, hapticsOn)) return
   try {
-    if (nativeHaptic) { void nativeHaptic(typeof pattern === 'string' ? pattern : 'light'); return }
-    if (navigator.vibrate) navigator.vibrate(typeof pattern === 'string' ? (pattern === 'success' ? [10, 40, 18] : 10) : pattern)
+    if (nativeHaptic) { void nativeHaptic(kind); return }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(WEB_PATTERN[kind] ?? 10)
   } catch { /* unsupported */ }
 }
 

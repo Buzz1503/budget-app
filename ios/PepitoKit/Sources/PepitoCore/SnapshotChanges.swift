@@ -80,6 +80,13 @@ public extension Snapshot {
         case .restartCompound:
             // the phone writes the new plan; until then nothing else changes here
             break
+        case .undoDose:
+            // the item is owed again straight away on the surface that asked
+            if let d = days.firstIndex(where: { $0.date == date }) {
+                for i in days[d].items.indices where days[d].items[i].kind == kind && refs.contains(days[d].items[i].refId) {
+                    days[d].items[i].status = .due
+                }
+            }
         case .snoozeDose, .vialChange, .snoozeOrder:
             // nothing on screen changes until the phone applies it and writes the snapshot again
             break
