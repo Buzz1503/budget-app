@@ -108,6 +108,30 @@ await step('Sleep: hero, hypnogram, breakdown, stages, vitals, timing, plan, fac
   await page.locator('[data-testid="hypno-seg-deep"]').first().click()
   const detail = await page.textContent('[data-testid="hypno-detail"]')
   if (!/^Deep · \d\d:\d\d to \d\d:\d\d · /.test(detail)) throw new Error(`hypno detail: ${detail}`)
+  // press and drag: one line through every lane, the panel says what each lane says at that minute
+  const box = await page.locator('[data-testid="night-card"] [data-testid="hypnogram"]').boundingBox()
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 })
+  await page.mouse.up()
+  await page.locator('[data-testid="night-crosshair"]').waitFor({ state: 'attached', timeout: 5000 })
+  if (!/^\d\d:\d\d · /.test(await page.textContent('[data-testid="cross-time"]'))) throw new Error('crosshair panel has no time')
+  await seen('[data-testid="night-summary"]')
+  if (await page.locator('[data-testid="happened-row"]').count()) {
+    await page.locator('[data-testid="happened-row"]').first().click()
+    await page.locator('[data-testid="night-crosshair"]').waitFor({ state: 'attached', timeout: 5000 })
+  }
+  // lane info, then full screen with zoom down to 30 minutes
+  await page.locator('[data-testid="night-card"] [data-testid="lane-info-stages"]').dispatchEvent('pointerup')
+  await seen('[data-testid="lane-info"]')
+  await closeSheet()
+  await page.click('[data-testid="night-expand"]')
+  await seen('[data-testid="night-fullscreen"]')
+  for (let i = 0; i < 6; i++) await page.click('[data-testid="night-zoom-in"]')
+  const win = await page.textContent('[data-testid="night-window"]')
+  const [a, b] = win.split(' to ').map((x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)))
+  if (((b - a + 1440) % 1440) !== 30) throw new Error(`zoomed window is ${win}, expected 30 minutes`)
+  await page.click('[data-testid="night-full-close"]')
   for (const k of ['duration', 'consistency', 'restorative', 'efficiency']) await seen(`[data-testid="part-${k}"]`)
   await seen('[data-testid="stage-deep"] [data-testid="stage-typical"]')
   await seen('[data-testid="stage-deep"] [data-testid="stage-avg"]')
@@ -130,7 +154,7 @@ await step('Sleep: hero, hypnogram, breakdown, stages, vitals, timing, plan, fac
   // the evening entry point and the Sleep Lab links
   await seen('[data-testid="log-habits"]')
   await seen('[data-testid="lab-open-analysis"]')
-  await seen('[data-testid="night-strips"]')
+  await seen('[data-testid="night-card"] [data-testid="strip-hr"]')
   await seen('[data-testid="sleep-duration-chart"]')
   await seen('[data-testid="trend-chart-bedtime"]')
   await seen('[data-testid="naps"]')
@@ -190,12 +214,13 @@ await step('History › compound shows its Effects page', async () => {
   await closeSheet()
 })
 
-await step('Composition hero: the newest weight from any source, with date and source', async () => {
+await step('Composition hero: a weight with its date and source', async () => {
   await tab('Body')
   await page.click('[data-testid="body-seg-composition"]')
   await seen('[data-testid="hero-weight"]')
-  const hero = await page.locator('[data-testid="composition-hero"]').innerText()
-  if (!/, (Withings|Manual|Scan|Apple Health)/.test(hero)) throw new Error(`hero source line missing: "${hero}"`)
+  // before the Evolt history is imported this is the Scale weight; box 1 is checked once the scans are in
+  const hero = await page.locator('[data-testid="scan-box"], [data-testid="composition-hero"]').first().innerText()
+  if (!/, (Withings|Manual|Scan|Apple Health|Evolt 360)/.test(hero)) throw new Error(`hero source line missing: "${hero}"`)
   await page.click('[data-testid="body-section-stats"]')
   const weekly = await page.locator('[data-testid="weight-weekly"]').innerText()
   if (/Needs/.test(weekly)) throw new Error('change per week still says it needs weigh-ins')
@@ -285,14 +310,21 @@ await step('Starting point: v22 imports the Evolt history and every "since" coun
   await page.click('[data-testid="body-seg-composition"]')
   await page.click('[data-testid="body-section-stats"]')
   const delta = await page.locator('[data-testid="hero-since"]').innerText()
-  if (!/^Down .* kg since 1 Jan 2025$/.test(delta)) throw new Error(`weight change reads "${delta}"`)
+  if (!/^Down \d+\.\d kg since 1 Jan 2025 \(105\.6 to \d+\.\d kg\)$/.test(delta)) throw new Error(`weight change reads "${delta}"`)
   // body fat compares Evolt with Evolt
   const bfTile = await page.locator('[data-testid="key-tile-bodyFat"]').innerText()
   if (!/12 Oct, Evolt 360/.test(bfTile) || !/−6\.7 pts since 1 Jan 2025/.test(bfTile)) throw new Error(`body fat tile reads "${bfTile}", expected Evolt against Evolt`)
-  const lost = await page.locator('[data-testid="lost-line"]').innerText()
-  if (lost !== 'Down 9.3 kg since 13 Jan 2025.') throw new Error(`lost card reads "${lost}"`)
-  if (!/91% of the loss was fat/.test(await page.locator('[data-testid="lost-card"]').innerText())) throw new Error('no fat share')
-  await seen('[data-testid="lost-estimate"]')
+  const lines = await page.locator('[data-testid="start-lines"]').innerText()
+  if (!/Body fat mass down from 40\.4 to/.test(lines) || !/Body fat [\d.]+%, was 38\.3%/.test(lines) || !/Lean mass .* from 65\.2 to/.test(lines)) throw new Error(`since start lines read "${lines}"`)
+  if (!/^Start is an estimate based on 105\.6 kg\./.test(await page.locator('[data-testid="start-note"]').innerText())) throw new Error('no estimate note')
+  if (/13 Jan 2025/.test(await page.locator('[data-testid="scan-box"]').innerText() + await page.locator('[data-testid="start-box"]').innerText())) throw new Error('the 13 Jan 2025 Evolt to Evolt line is still in the boxes')
+  if (await page.locator('[data-testid="lost-card"], [data-testid="composition-hero"]').count()) throw new Error('the old weight card or the Evolt to Evolt card is still there')
+  // box 1: the latest Evolt scan against the one before
+  const src = await page.locator('[data-testid="hero-source"]').innerText()
+  if (!/^\d+ \w+ \d{4}, Evolt 360$/.test(src)) throw new Error(`hero source line reads "${src}"`)
+  const change = await page.locator('[data-testid="scan-change"]').innerText()
+  if (!/^(Down|Up) \d+\.\d kg since \d+ \w+$|^No change since/.test(change)) throw new Error(`scan change reads "${change}"`)
+  await seen('[data-testid="scan-lines-fatMass"]')
   await noOverflow('Stats with starting point')
 })
 
@@ -343,7 +375,7 @@ await step('Trends: Start line on the weight chart, the start entry on 1 Jan 202
   await page.click('[data-testid="body-section-trends"]')
   await page.click('[data-testid="trend-chip-weight"]')
   const chart = page.locator('[data-testid="trends-chart"]')
-  await chart.locator('[data-testid="chart-start-line"]').waitFor({ timeout: 5000 })
+  await chart.locator('[data-testid="chart-start-line"]').waitFor({ state: 'attached', timeout: 5000 })
   await page.locator('[data-testid="legend-since"]').first().waitFor({ timeout: 5000 })
   const st = await page.evaluate(() => JSON.parse(localStorage.getItem('peptide-command-center')).state.measurements.filter((m) => m.date === '2025-01-01'))
   if (st.length !== 1 || st[0].device !== 'Evolt 360' || !st[0].estimated) throw new Error('1 Jan 2025 should hold the one estimated Evolt start')
@@ -359,7 +391,7 @@ await step('Composition: all metrics, body map, scan compare, goal and device ch
   // skeletal muscle is its own row; the scale's "muscle mass" never shows a scan value
   await seen('[data-testid="metric-row-skeletalMuscleMass"]')
   await page.click('[data-testid="metric-row-visceralFatArea"]')
-  await seen('[data-testid="metric-sheet"] [data-testid="chart-ref-band"]')
+  await seen('[data-testid="metric-sheet"] [data-testid="chart-ref-band"], [data-testid="metric-sheet"] [data-testid="chart-off-range"]')
   await closeSheet()
   await seen('[data-testid="segment-map"]')
   if ((await page.getAttribute('[data-testid="segment-torso"]', 'data-tone')) !== 'bad') throw new Error('torso lean fell 0.28 kg since the first scan: should read amber')
@@ -376,10 +408,20 @@ await step('Composition: all metrics, body map, scan compare, goal and device ch
   await page.click('[data-testid="family-chart-bodyFat"] [data-testid="source-scale"]')
   await seen('[data-testid="family-chart-bodyFat"] [data-testid="chart-segment"]')
   await page.click('[data-testid="family-chart-bodyFat"] [data-testid="source-evolt"]')
-  if (!(await page.locator('[data-testid="weekly-zero"]').count())) {
-    const info = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('peptide-command-center')).state; return { src: s.chartSources, weights: s.measurements.filter((m) => m.weight != null).slice(-3).map((m) => m.date + ' ' + m.source) } })
-    throw new Error(`no weekly bars: ${JSON.stringify(info)}`)
-  }
+  // scan to scan replaces the weekly bars: one group per Evolt scan, fat and lean
+  if (await page.locator('[data-testid="weekly-bars"]').count()) throw new Error('the weekly bars are still there')
+  const groups = await page.locator('[data-testid="scan-steps"] [data-testid="step-group"]').count()
+  if (groups < 2) throw new Error(`scan to scan has ${groups} groups`)
+  await seen('[data-testid="scan-steps"] [data-testid="step-fat"]')
+  // a tap on the weight chart opens it full screen, zoom stays inside the range
+  await page.click('[data-testid="composition-weight-chart"] [data-testid="chart-expand"]')
+  await seen('[data-testid="chart-fullscreen"] [data-testid="chart-full"]')
+  const before = await page.getAttribute('[data-testid="chart-full"]', 'data-from')
+  await page.click('[data-testid="zoom-in"]')
+  const after = await page.getAttribute('[data-testid="chart-full"]', 'data-from')
+  if (!(after > before)) throw new Error(`zoom in did not narrow the window (${before} to ${after})`)
+  await page.click('[data-testid="chart-full-close"]')
+  if (await page.locator('[data-testid="chart-fullscreen"]').count()) throw new Error('full screen did not close')
   await noOverflow('Composition')
 })
 
@@ -454,7 +496,9 @@ await step('Sauna: Apple Watch "Was this a sauna?" asks only the temperature', a
 
 await step('Sauna history, session detail with heart rate, effects and the info sheet', async () => {
   await seen('[data-testid="sauna-heatmap"]')
-  if ((await page.locator('[data-testid="heat-cell"]').count()) !== 84) throw new Error('heatmap is not 12 weeks')
+  // the grid starts at the week of the first session: whole weeks, never more than 12
+  const cells = await page.locator('[data-testid="heat-cell"]').count()
+  if (cells % 7 !== 0 || cells < 7 || cells > 84) throw new Error(`heatmap has ${cells} cells`)
   await seen('[data-testid="sauna-totals"]')
   // the Watch-confirmed session is the one with heart rate
   const rows = page.locator('[data-testid="sauna-list-row"]')
@@ -471,14 +515,20 @@ await step('Sauna history, session detail with heart rate, effects and the info 
   // the length and temperature charts are gone; every early section is one locked line
   if (await page.locator('[data-testid="trend-chart-saunaLength"], [data-testid="trend-chart-saunaTemp"]').count()) throw new Error('session length or temperature chart is back')
   await seen('[data-testid="sauna-adaptation-locked"]')
-  if (!/^Unlocks after 5 Watch sessions at a similar temperature \(you have 1\)$/.test((await page.textContent('[data-testid="sauna-adaptation-locked"]')).trim())) throw new Error('adaptation lock line')
+  if (!/^Too early: needs 6 sessions (at \d+ to \d+ C|with Watch heart rate) \(you have \d\)$/.test((await page.textContent('[data-testid="sauna-adaptation-locked"]')).trim())) throw new Error('adaptation lock line')
   await seen('[data-testid="sauna-patterns-locked"]')
-  if (!/^Patterns unlock after 7 sauna days \(you have \d\)$/.test((await page.textContent('[data-testid="sauna-patterns-locked"]')).trim())) throw new Error('patterns lock line')
+  if (!/^Needs 7 sauna days to compare\. You have \d\.$/.test((await page.textContent('[data-testid="sauna-patterns-locked"]')).trim())) throw new Error('patterns lock line')
+  // since you started and inside sauna days lead the patterns; each locked line says what it needs and has
+  await seen('[data-testid="sauna-before-since"]')
+  await seen('[data-testid="sauna-within"]')
+  if (!/^Needs 5 evening sessions/.test((await page.textContent('[data-testid="sauna-within-evening-locked"]')).trim())) throw new Error('within lock line')
+  if (!/^\d+ sessions? this week · target \d+$/.test(await page.textContent('[data-testid="sauna-week-header"]'))) throw new Error('week header')
   if (await page.locator('[data-testid="sauna-pattern-row"]').count()) throw new Error('pattern rows before they unlock')
   await seen('[data-testid="sauna-longer-locked"]')
   if (await page.locator('[data-testid="sauna-weekly-rhr"], [data-testid="sauna-weekly-hrv"]').count()) throw new Error('the weekly scatter is back')
   const tabText = await page.textContent('[data-testid="sauna-tab"]')
-  if (/caused|improved|worked|Too early|\u2014/i.test(tabText)) throw new Error('causal wording, too-early rows or an em dash')
+  // "Too early: needs 6 sessions" is the heat adaptation verdict by design; causal words and em dashes never
+  if (/caused|improved|worked|\u2014/i.test(tabText)) throw new Error('causal wording or an em dash')
   await page.click('[data-testid="sauna-info-open"]')
   await seen('[data-testid="sauna-info"]')
   await closeSheet()
@@ -561,6 +611,7 @@ await step('Sleep sounds: row, last night, timeline, trend, session log, setting
   if (!/^Last night: .* snoring/.test(line)) throw new Error(`row reads "${line}"`)
   if (!/^Snoring /.test((await page.textContent('[data-testid="hero-snoring"]')).trim())) throw new Error('no snoring line in the night header')
   await seen('[data-testid="strip-snore"]')
+  if ((await page.textContent('[data-testid="sounds-schedule-line"]')) !== 'Scheduled 9 pm to 5 am') throw new Error('the row does not show the schedule')
   await page.click('[data-testid="sounds-row"]')
   await seen('[data-testid="lab-sounds"]')
   for (const k of ['snoring', 'share', 'longest', 'loudest', 'coughs', 'talking', 'avg', 'loud']) await seen(`[data-testid="stat-${k}"]`)
@@ -576,6 +627,12 @@ await step('Sleep sounds: row, last night, timeline, trend, session log, setting
   const attempt = await page.locator('[data-testid="attempt-row"]').first().innerText()
   if (!/Blocked: the phone was locked/.test(attempt) || !/error 561145187/.test(attempt)) throw new Error(`start attempt reads "${attempt}"`)
   if (!/No audio is ever saved/.test(await page.textContent('[data-testid="sounds-no-audio"]'))) throw new Error('no audio statement')
+  // the schedule: on by default, 9 pm to 5 am, the guided steps, and Check my setup
+  await seen('[data-testid="sounds-schedule"] [data-testid="sounds-schedule-steps"]')
+  if ((await page.getAttribute('[data-testid="sounds-schedule-on"]', 'data-on')) !== 'true') throw new Error('the schedule should be on by default')
+  await page.click('[data-testid="sounds-check-setup"]')
+  const verdict = await page.textContent('[data-testid="sounds-setup-verdict"]')
+  if (!/^Didn't start on \w+, \w+ and \w+\. Check the automation\.$/.test(verdict)) throw new Error(`setup verdict reads "${verdict}"`)
   await noOverflow('Sleep sounds')
   // back, then the Morning check summary opens the same screen
   await page.click('[data-testid="lab-back"]')

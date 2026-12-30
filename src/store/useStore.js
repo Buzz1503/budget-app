@@ -88,6 +88,7 @@ function initialState() {
     photos: [], // progress-photo metadata; blobs live in IndexedDB by blobKey
     bodyGoals: {}, // { metric: targetValue }; weight and bodyFat drive the Composition projection
     bodyProfile: { heightCm: null }, // height for FFMI; empty uses the latest scan's
+    readingReviews: {},                 // Scale weights that looked wrong, by "date|value": 'keep' or 'hide' (never deleted)
     // Fixed distances up a limb, in cm, so every arm/thigh reading is taken at
     // the identical spot. Set once, editable, shown next to the field each time.
     bodyRefs: { ...DEFAULT_BODY_REFS },
@@ -195,6 +196,7 @@ function initialState() {
     sleepSettings: {
       restlessness: true,                // the Watch's overnight movement recording
       sleepSounds: false,                // snoring and sound detection on the iPhone
+      schedule: { on: true, start: '21:00', stop: '05:00' }, // Sleep sounds every night, once it is on
       sleepAudioApps: ['YouTube'],       // left out of late phone use
       eveningPrompt: true,               // 30 min before planned bedtime
       morningPrompt: true,               // usual wake time + 30 min
@@ -2947,6 +2949,15 @@ const useStore = create(
       /** Back to the default: the first tracked compound's start date. */
       resetBodyStart() {
         set({ bodyStart: null })
+      },
+      /** Keep or hide a weigh-in that looked wrong; null puts it back to flagged. The reading itself is never touched. */
+      setReadingReview(key, state) {
+        set((s) => {
+          const next = { ...(s.readingReviews || {}) }
+          if (state == null) delete next[key]
+          else next[key] = state
+          return { readingReviews: next }
+        })
       },
       setBodyProfile(patch = {}) {
         set((s) => ({ bodyProfile: { ...s.bodyProfile, ...patch } }))
